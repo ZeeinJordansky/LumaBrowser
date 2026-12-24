@@ -459,6 +459,7 @@ begin
       ForceDirectories(ExpandConstant('{app}\Data'));
       SaveStringToFile(ExpandConstant('{app}\portable.flag'), PortableText, False);
 
+      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'LumaBrowser');
       RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Jordansky\LumaBrowser');
       RegDeleteKeyIncludingSubkeys(HKLM, 'Software\Jordansky\LumaBrowser');
       RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Clients\StartMenuInternet\LumaBrowser');
