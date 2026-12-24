@@ -256,6 +256,63 @@ impl AppPaths {
         fs::create_dir_all(&self.downloads_dir)?;
         Ok(())
     }
+
+    pub fn migrate_legacy_profile(&self) -> std::io::Result<bool> {
+        if self.portable {
+            return Ok(false);
+        }
+
+        let Some(project_dirs) = directories::ProjectDirs::from("com", "Jordansky", "LumaBrowser") else {
+            return Ok(false);
+        };
+
+        let legacy_config = project_dirs.config_dir().join("browser-data.json");
+        let legacy_webview = project_dirs.data_local_dir().join("webview-profile");
+        let mut migrated = false;
+
+        if !self.config_file.exists() && legacy_config.is_file() {
+            if let Some(parent) = self.config_file.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::copy(&legacy_config, &self.config_file)?;
+            migrated = true;
+        }
+
+        let webview_is_empty = fs::read_dir(&self.webview_dir)
+            .map(|mut entries| entries.next().is_none())
+            .unwrap_or(false);
+
+        if webview_is_empty && legacy_webview.is_dir() {
+            fs::remove_dir(&self.webview_dir)?;
+            match fs::rename(&legacy_webview, &self.webview_dir) {
+                Ok(()) => migrated = true,
+                Err(_) => {
+                    fs::create_dir_all(&self.webview_dir)?;
+                    copy_directory_contents(&legacy_webview, &self.webview_dir)?;
+                    migrated = true;
+                }
+            }
+        }
+
+        Ok(migrated)
+    }
+}
+
+fn copy_directory_contents(source: &Path, destination: &Path) -> std::io::Result<()> {
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let source_path = entry.path();
+        let destination_path = destination.join(entry.file_name());
+        let file_type = entry.file_type()?;
+
+        if file_type.is_dir() {
+            fs::create_dir_all(&destination_path)?;
+            copy_directory_contents(&source_path, &destination_path)?;
+        } else if file_type.is_file() {
+            fs::copy(&source_path, &destination_path)?;
+        }
+    }
+    Ok(())
 }
 
 
