@@ -22,7 +22,7 @@ struct GitHubRelease {
 }
 
 pub fn check_for_updates(current_version: &str) -> Result<Option<UpdateInfo>, String> {
-    let agent = ureq::Agent::config_builder()
+    let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(8)))
         .build()
         .into();
