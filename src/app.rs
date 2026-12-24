@@ -3,7 +3,14 @@ use crate::utils::{is_safe_navigation, is_http_url as is_web_url, resolve_addres
 use crate::window_icon::create_window_icon;
 use log::{error, info, warn};
 use serde_json::{json, Value};
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicU32, Ordering},
+        Arc,
+    },
+};
 use winit::{
     application::ApplicationHandler, dpi::LogicalSize,
     event::{ElementState, WindowEvent},
@@ -32,6 +39,7 @@ enum UserEvent {
     OpenNewTab(String),
     DownloadFinished { path: Option<PathBuf>, success: bool },
     UpdateResult(Result<Option<crate::updater::UpdateInfo>, String>),
+    MemoryTrimmed { before_mb: u64, after_mb: u64, processes: usize },
 }
 
 struct Tab {
@@ -56,6 +64,7 @@ struct BrowserApp {
     toast: String,
     update_available: Option<crate::updater::UpdateInfo>,
     update_error: Option<String>,
+    memory_limit_mb: Arc<AtomicU32>,
     chrome_ready: bool,
     modifiers: ModifiersState,
     window_focused: bool,
@@ -77,6 +86,7 @@ impl BrowserApp {
             toast: String::new(),
             update_available: None,
             update_error: None,
+            memory_limit_mb: Arc::new(AtomicU32::new(1536)),
             chrome_ready: false,
             modifiers: ModifiersState::empty(),
             window_focused: true,
@@ -89,6 +99,10 @@ impl BrowserApp {
             self.toast = format!("Не удалось создать папку данных: {error}");
         }
         self.data = BrowserData::load(&self.paths.config_file);
+        self.memory_limit_mb.store(
+            self.data.settings.memory_limit_mb.clamp(256, 32768),
+            Ordering::Relaxed,
+        );
     }
 
     fn chrome_height(&self) -> f64 {
@@ -639,7 +653,8 @@ impl BrowserApp {
             }
             "memoryLimitMb" => {
                 if let Some(limit) = value.as_u64() {
-                    self.data.settings.memory_limit_mb = (limit as u32).clamp(256, 32768);
+                    self.data.settings.memory_limit_mb = limit.clamp(256, 32768) as u32;
+                    self.memory_limit_mb.store(self.data.settings.memory_limit_mb, Ordering::Relaxed);
                 }
             }
             "extensionsEnabled" => {
@@ -968,6 +983,17 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
         if self.data.settings.auto_update_checks {
             self.request_update_check();
         }
+
+        let memory_limit = self.memory_limit_mb.clone();
+        let memory_proxy = self.proxy.clone();
+        crate::memory::start_monitor(memory_limit, move |before_mb, after_mb, processes| {
+            let _ = memory_proxy.send_event(UserEvent::MemoryTrimmed {
+                before_mb,
+                after_mb,
+                processes,
+            });
+        });
+
         info!("LumaBrowser started");
     }
 
@@ -1030,6 +1056,12 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
                         self.toast = "Не удалось проверить обновления".to_owned();
                     }
                 }
+                self.update_chrome();
+            }
+            UserEvent::MemoryTrimmed { before_mb, after_mb, processes } => {
+                self.toast = format!(
+                    "LumaBrowser: очистка RAM в {processes} процессах — working set {before_mb} → {after_mb} МБ"
+                );
                 self.update_chrome();
             }
             UserEvent::DownloadFinished { path, success } => {
