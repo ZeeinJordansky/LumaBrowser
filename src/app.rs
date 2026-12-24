@@ -211,6 +211,7 @@ impl BrowserApp {
         let load_proxy = self.proxy.clone();
         let popup_proxy = self.proxy.clone();
         let download_proxy = self.proxy.clone();
+        let ipc_proxy = self.proxy.clone();
         let initial_url = if url.trim().is_empty() { NEW_TAB_URL.to_owned() } else { url };
         let downloads_directory = self.paths.downloads_dir.clone();
         let _ = fs::create_dir_all(&downloads_directory);
@@ -234,6 +235,13 @@ impl BrowserApp {
             .with_back_forward_navigation_gestures(true)
             .with_autoplay(false)
             .with_navigation_handler(is_safe_navigation)
+            .with_ipc_handler(move |request| {
+                let allowed_origin = request.uri().host() == Some("tauri.localhost")
+                    || request.uri().scheme_str() == Some("tauri");
+                if allowed_origin {
+                    let _ = ipc_proxy.send_event(UserEvent::Ui(request.body().to_owned()));
+                }
+            })
             .with_document_title_changed_handler(move |title| {
                 let _ = title_proxy.send_event(UserEvent::PageTitle { tab_id: id, title });
             })
@@ -467,8 +475,8 @@ impl BrowserApp {
     fn handle_ui_message(&mut self, event_loop: &ActiveEventLoop, raw: String) {
         let message: Value = match serde_json::from_str(&raw) {
             Ok(value) => value,
-            Err(err) => {
-                warn!("Ignoring malformed UI message: {err}");
+            Err(error) => {
+                warn!("Ignoring malformed UI message: {error}");
                 return;
             }
         };
@@ -481,21 +489,15 @@ impl BrowserApp {
                 }
             }
             "back" => {
-                if let Some(tab) = self.active_tab() {
-                    let _ = tab.webview.go_back();
-                }
+                if let Some(tab) = self.active_tab() { let _ = tab.webview.go_back(); }
                 self.update_chrome();
             }
             "forward" => {
-                if let Some(tab) = self.active_tab() {
-                    let _ = tab.webview.go_forward();
-                }
+                if let Some(tab) = self.active_tab() { let _ = tab.webview.go_forward(); }
                 self.update_chrome();
             }
             "reload" => {
-                if let Some(tab) = self.active_tab() {
-                    let _ = tab.webview.reload();
-                }
+                if let Some(tab) = self.active_tab() { let _ = tab.webview.reload(); }
             }
             "home" => {
                 let homepage = self.data.homepage.clone();
@@ -503,14 +505,10 @@ impl BrowserApp {
             }
             "newTab" => self.create_tab(NEW_TAB_URL.to_owned()),
             "closeTab" => {
-                if let Some(id) = message.get("id").and_then(Value::as_u64) {
-                    self.close_tab(id);
-                }
+                if let Some(id) = message.get("id").and_then(Value::as_u64) { self.close_tab(id); }
             }
             "switchTab" => {
-                if let Some(id) = message.get("id").and_then(Value::as_u64) {
-                    self.switch_tab(id);
-                }
+                if let Some(id) = message.get("id").and_then(Value::as_u64) { self.switch_tab(id); }
             }
             "bookmark" => self.toggle_bookmark(),
             "panel" => {
@@ -540,32 +538,233 @@ impl BrowserApp {
             }
             "setHomepage" => {
                 if let Some(value) = message.get("value").and_then(Value::as_str) {
-                    let homepage = resolve_address(value);
-                    if is_web_url(&homepage) {
+                    let homepage = resolve_address(value, &self.data.settings.search_provider);
+                    if homepage == NEW_TAB_URL || is_web_url(&homepage) {
                         self.data.homepage = homepage;
                         self.persist_data();
-                        self.toast = "Стартовая страница сохранена".to_owned();
+                        self.toast = "Домашняя страница сохранена".to_owned();
                     } else {
                         self.toast = "Укажите адрес сайта или поисковый запрос".to_owned();
                     }
                     self.update_chrome();
                 }
             }
-            "closePanel" => self.set_panel(None),
-            "focusPage" => {
-                if let Some(tab) = self.active_tab() {
-                    let _ = tab.webview.focus();
+            "addShortcut" => {
+                let title = message.get("title").and_then(Value::as_str).unwrap_or("Сайт");
+                let url = message.get("url").and_then(Value::as_str).unwrap_or("");
+                let target = resolve_address(url, &self.data.settings.search_provider);
+                if is_web_url(&target) {
+                    let title = if title.trim().is_empty() { target.clone() } else { title.trim().to_owned() };
+                    if let Some(existing) = self.data.shortcuts.iter_mut().find(|item| item.url == target) {
+                        existing.title = title;
+                    } else if self.data.shortcuts.len() < crate::model::MAX_SHORTCUTS {
+                        self.data.shortcuts.push(crate::model::Shortcut { title, url: target });
+                    }
+                    self.persist_data();
+                    self.update_chrome();
                 }
             }
-            "print" => {
-                if let Some(tab) = self.active_tab() {
-                    let _ = tab.webview.print();
+            "removeShortcut" => {
+                if let Some(url) = message.get("url").and_then(Value::as_str) {
+                    self.data.shortcuts.retain(|item| item.url != url);
+                    self.persist_data();
+                    self.update_chrome();
                 }
+            }
+            "setSetting" => self.set_setting(&message),
+            "checkUpdates" => self.request_update_check(),
+            "openUpdate" => {
+                if let Some(update) = &self.update_available {
+                    let _ = open::that(&update.url);
+                }
+            }
+            "openGoogle" => self.create_tab("https://accounts.google.com/".to_owned()),
+            "openExtensionsFolder" => { let _ = open::that(&self.paths.extensions_dir); }
+            "importData" => self.import_browser_data(),
+            "restart" => self.restart_browser(event_loop),
+            "closePanel" => self.set_panel(None),
+            "focusPage" => {
+                if let Some(tab) = self.active_tab() { let _ = tab.webview.focus(); }
+            }
+            "print" => {
+                if let Some(tab) = self.active_tab() { let _ = tab.webview.print(); }
+            }
+            "windowMinimize" => {
+                if let Some(window) = &self.window { window.set_minimized(true); }
+            }
+            "windowToggleMaximize" => {
+                if let Some(window) = &self.window { window.set_maximized(!window.is_maximized()); }
+            }
+            "windowDrag" => {
+                if let Some(window) = &self.window {
+                    if let Err(error) = window.drag_window() {
+                        log::debug!("Window drag request ignored: {error}");
+                    }
+                }
+            }
+            "windowClose" => {
+                self.persist_data();
+                event_loop.exit();
             }
             _ => warn!("Unknown browser UI command: {command}"),
         }
+    }
 
-        let _ = event_loop;
+    fn set_setting(&mut self, message: &Value) {
+        let name = message.get("name").and_then(Value::as_str).unwrap_or("");
+        let value = &message["value"];
+        let mut restart_required = false;
+
+        match name {
+            "theme" => {
+                if let Some(theme) = value.as_str() {
+                    if matches!(theme, "dark" | "light" | "system") {
+                        self.data.settings.theme = theme.to_owned();
+                    }
+                }
+            }
+            "accent" => {
+                if let Some(accent) = value.as_str() {
+                    if is_valid_accent(accent) {
+                        self.data.settings.accent = accent.to_owned();
+                    }
+                }
+            }
+            "lowMemoryMode" => {
+                if let Some(enabled) = value.as_bool() {
+                    self.data.settings.low_memory_mode = enabled;
+                }
+            }
+            "memoryLimitMb" => {
+                if let Some(limit) = value.as_u64() {
+                    self.data.settings.memory_limit_mb = (limit as u32).clamp(256, 32768);
+                }
+            }
+            "extensionsEnabled" => {
+                if let Some(enabled) = value.as_bool() {
+                    if enabled != self.data.settings.extensions_enabled {
+                        self.data.settings.extensions_enabled = enabled;
+                        restart_required = true;
+                    }
+                }
+            }
+            "autoUpdateChecks" => {
+                if let Some(enabled) = value.as_bool() {
+                    self.data.settings.auto_update_checks = enabled;
+                }
+            }
+            "searchProvider" => {
+                if let Some(provider) = value.as_str() {
+                    if matches!(provider, "duckduckgo" | "google" | "bing") {
+                        self.data.settings.search_provider = provider.to_owned();
+                    }
+                }
+            }
+            "launchOnStartup" => {
+                if let Some(enabled) = value.as_bool() {
+                    match crate::startup::set_startup_enabled(enabled) {
+                        Ok(()) => self.data.settings.launch_on_startup = enabled,
+                        Err(error) => self.toast = format!("Не удалось изменить автозапуск: {error}"),
+                    }
+                }
+            }
+            _ => {
+                self.toast = "Неизвестная настройка".to_owned();
+                self.update_chrome();
+                return;
+            }
+        }
+
+        self.persist_data();
+        if restart_required {
+            self.toast = "Для включения расширений перезапустите LumaBrowser".to_owned();
+        } else if name == "lowMemoryMode" {
+            self.toast = if self.data.settings.low_memory_mode {
+                "Режим слабого ПК включён".to_owned()
+            } else {
+                "Режим слабого ПК выключен".to_owned()
+            };
+        } else {
+            self.toast = "Настройки сохранены".to_owned();
+        }
+
+        #[cfg(target_os = "windows")]
+        self.update_memory_usage_targets();
+        self.update_chrome();
+    }
+
+    fn request_update_check(&mut self) {
+        self.toast = "Проверяем обновления…".to_owned();
+        self.update_error = None;
+        self.update_chrome();
+
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            let result = crate::updater::check_for_updates(env!("CARGO_PKG_VERSION"));
+            let _ = proxy.send_event(UserEvent::UpdateResult(result));
+        });
+    }
+
+    fn import_browser_data(&mut self) {
+        if self.data.imported {
+            self.toast = "Импорт уже выполнялся".to_owned();
+            self.update_chrome();
+            return;
+        }
+
+        let imported = crate::importer::import_browser_data();
+        let source_summary = imported.sources.join(", ");
+        let mut bookmark_urls: std::collections::HashSet<String> =
+            self.data.bookmarks.iter().map(|item| item.url.clone()).collect();
+        for bookmark in imported.bookmarks {
+            if bookmark_urls.insert(bookmark.url.clone()) {
+                self.data.bookmarks.push(bookmark);
+            }
+        }
+
+        let mut history_urls: std::collections::HashSet<String> =
+            self.data.history.iter().map(|item| item.url.clone()).collect();
+        for entry in imported.history {
+            if history_urls.insert(entry.url.clone()) {
+                self.data.history.push(entry);
+            }
+        }
+        self.data.history.sort_by(|a, b| b.visited_at.cmp(&a.visited_at));
+        self.data.history.truncate(MAX_HISTORY);
+        self.data.imported = true;
+        self.persist_data();
+
+        let sources = if source_summary.is_empty() {
+            "поддерживаемые профили не найдены".to_owned()
+        } else {
+            source_summary
+        };
+        self.toast = format!(
+            "Импорт завершён: {} закладок, {} записей истории ({sources}). Пароли не импортируются.",
+            self.data.bookmarks.len(),
+            self.data.history.len()
+        );
+        self.update_chrome();
+    }
+
+    fn restart_browser(&mut self, event_loop: &ActiveEventLoop) {
+        self.persist_data();
+        match std::env::current_exe() {
+            Ok(executable) => {
+                let args: Vec<_> = std::env::args_os().skip(1).collect();
+                match std::process::Command::new(executable).args(args).spawn() {
+                    Ok(_) => event_loop.exit(),
+                    Err(error) => {
+                        self.toast = format!("Не удалось перезапустить браузер: {error}");
+                        self.update_chrome();
+                    }
+                }
+            }
+            Err(error) => {
+                self.toast = format!("Не удалось определить путь браузера: {error}");
+                self.update_chrome();
+            }
+        }
     }
 
     fn handle_shortcut(&mut self, key: KeyCode) {
