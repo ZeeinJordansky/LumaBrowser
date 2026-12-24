@@ -1,0 +1,23 @@
+LumaBrowser End User License Agreement
+
+Version 0.2.0
+
+1. Grant of license
+LumaBrowser is distributed under the MIT License. You may use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software, subject to the MIT License conditions.
+
+2. Third-party components
+LumaBrowser uses Microsoft Edge WebView2 Runtime supplied by Microsoft. WebView2 is a separate component and is governed by Microsoft's terms. Other open-source dependencies remain subject to their own licenses.
+
+3. No warranty
+LumaBrowser is provided "AS IS", without warranty of any kind, express or implied. The authors are not liable for claims, damages, or other liability arising from the software or its use.
+
+4. Browser content and services
+Websites opened in LumaBrowser are operated by third parties. Their terms, privacy notices, cookies, account systems, and content policies apply independently of LumaBrowser.
+
+5. Data and backups
+You are responsible for maintaining backups of profile data. The installer offers an update mode that preserves the selected profile and a clean reinstall mode that deletes the selected LumaBrowser profile.
+
+6. Acceptance
+By selecting "I accept the agreement" and continuing, you confirm that you have read and accepted this agreement and the included Privacy Policy.
+
+The MIT License is available in the installed application folder as LICENSE.
