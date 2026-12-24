@@ -437,8 +437,10 @@
         searchProvider = settings.search_provider;
       }
       $("engine-label").textContent = searchProvider === "google" ? "Google" : searchProvider === "bing" ? "Bing" : "DuckDuckGo";
-      if (settings.theme === "light") document.body.classList.add("light");
-      else if (settings.theme === "dark") document.body.classList.remove("light");
+      const systemLight = window.matchMedia
+        && window.matchMedia("(prefers-color-scheme: light)").matches;
+      const useLight = settings.theme === "light" || (settings.theme === "system" && systemLight);
+      document.body.classList.toggle("light", useLight);
       if (settings.accent) document.documentElement.style.setProperty("--accent", settings.accent);
     };
 
