@@ -1,9 +1,9 @@
-use crate::model::{AppPaths, BrowserData, Bookmark, HistoryEntry, MAX_HISTORY};
+use crate::model::{AppPaths, BrowserData, Bookmark, MAX_HISTORY};
 use crate::utils::{is_safe_navigation, is_http_url as is_web_url, resolve_address, NEW_TAB_URL};
 use crate::window_icon::create_window_icon;
 use log::{error, info, warn};
 use serde_json::{json, Value};
-use std::{fs, path::PathBuf, time::{SystemTime, UNIX_EPOCH}};
+use std::{fs, path::PathBuf};
 use winit::{
     application::ApplicationHandler, dpi::LogicalSize,
     event::{ElementState, WindowEvent},
