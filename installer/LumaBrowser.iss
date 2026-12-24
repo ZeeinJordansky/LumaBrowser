@@ -102,7 +102,6 @@ english.PostInstallStandard=Your profile is stored separately from application f
 Name: "startmenu"; Description: "Добавить папку LumaBrowser в меню «Пуск» / Add LumaBrowser to Start Menu"; GroupDescription: "Ярлыки / Shortcuts:"; Flags: checkedonce; Check: not IsPortableMode
 Name: "desktopicon"; Description: "Создать значок на рабочем столе / Create a desktop icon"; GroupDescription: "Ярлыки / Shortcuts:"; Flags: unchecked; Check: not IsPortableMode
 Name: "startup"; Description: "Запускать LumaBrowser при входе в Windows / Start LumaBrowser when Windows starts"; GroupDescription: "Дополнительно / Additional options:"; Flags: unchecked; Check: not IsPortableMode
-Name: "defaultbrowser"; Description: "Открыть настройки Windows для выбора браузера по умолчанию / Open Windows settings to choose the default browser"; GroupDescription: "Дополнительно / Additional options:"; Flags: unchecked; Check: not IsPortableMode
 
 [Files]
 Source: "..\target\release\LumaBrowser.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -124,28 +123,6 @@ Root: HKCU; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueNa
 Root: HKLM; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueName: "DataDirectory"; ValueData: "{code:GetInstalledDataDirectory}"; Flags: uninsdeletevalue; Check: IsAdminInstallMode and (not IsPortableMode)
 ; Startup is always per-user, including on all-users installations.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LumaBrowser"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
-; Register a browser capability. Windows still requires the user to select it in Settings.
-Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser"; ValueType: string; ValueName: ""; ValueData: "LumaBrowser"; Flags: uninsdeletekey; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "LumaBrowser"; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "LumaBrowser web browser"; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities\URLAssociations"; ValueType: string; ValueName: "http"; ValueData: "LumaBrowserHTML"; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities\URLAssociations"; ValueType: string; ValueName: "https"; ValueData: "LumaBrowserHTML"; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities\FileAssociations"; ValueType: string; ValueName: ".htm"; ValueData: "LumaBrowserHTML"; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities\FileAssociations"; ValueType: string; ValueName: ".html"; ValueData: "LumaBrowserHTML"; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "LumaBrowser"; ValueData: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities"; Flags: uninsdeletevalue; Check: not IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser"; ValueType: string; ValueName: ""; ValueData: "LumaBrowser"; Flags: uninsdeletekey; Check: IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"; Check: IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Check: IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "LumaBrowser"; Check: IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "LumaBrowser web browser"; Check: IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities\URLAssociations"; ValueType: string; ValueName: "http"; ValueData: "LumaBrowserHTML"; Check: IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities\URLAssociations"; ValueType: string; ValueName: "https"; ValueData: "LumaBrowserHTML"; Check: IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities\FileAssociations"; ValueType: string; ValueName: ".htm"; ValueData: "LumaBrowserHTML"; Check: IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities\FileAssociations"; ValueType: string; ValueName: ".html"; ValueData: "LumaBrowserHTML"; Check: IsAdminInstallMode and not IsPortableMode
-Root: HKLM; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "LumaBrowser"; ValueData: "Software\Clients\StartMenuInternet\LumaBrowser\Capabilities"; Flags: uninsdeletevalue; Check: IsAdminInstallMode and not IsPortableMode
-
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Flags: runhidden waituntilterminated; Check: not IsWebView2Installed
 Filename: "{app}\{#MyAppExeName}"; Description: "Запустить LumaBrowser / Launch LumaBrowser"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked; Check: not IsPortableMode
@@ -387,7 +364,6 @@ var
   SearchRec: TFindRec;
   DataPath: String;
   PortableText: AnsiString;
-  ShellResult: Integer;
 begin
   if CurStep = ssInstall then
   begin
@@ -439,6 +415,4 @@ begin
     end;
   end;
 
-  if (CurStep = ssDone) and IsTaskSelected('defaultbrowser') and (not IsPortableMode) then
-    ShellExec('', 'ms-settings:defaultapps', '', '', SW_SHOW, ewNoWait, ShellResult);
 end;
