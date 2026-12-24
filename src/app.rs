@@ -585,6 +585,8 @@ impl BrowserApp {
             }
             "openGoogle" => self.create_tab("https://accounts.google.com/".to_owned()),
             "openExtensionsFolder" => { let _ = open::that(&self.paths.extensions_dir); }
+            "openDownloads" => { let _ = open::that(&self.paths.downloads_dir); }
+            "openDefaultApps" => { let _ = open::that("ms-settings:defaultapps"); }
             "importData" => self.import_browser_data(),
             "restart" => self.restart_browser(event_loop),
             "closePanel" => self.set_panel(None),
