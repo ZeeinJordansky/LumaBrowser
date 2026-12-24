@@ -287,7 +287,7 @@ impl BrowserApp {
     }
 
     fn navigate_active(&mut self, input: &str) {
-        let target = resolve_address(input);
+        let target = resolve_address(input, &self.data.settings.search_provider);
         let navigation_error = if let Some(tab) = self.active_tab_mut() {
             tab.url = target.clone();
             tab.loading = true;
@@ -321,7 +321,7 @@ impl BrowserApp {
         };
 
         if self.tabs.len() == 1 {
-            self.navigate_active("about:blank");
+            self.navigate_active(NEW_TAB_URL);
             if let Some(tab) = self.active_tab_mut() {
                 tab.title = "Новая вкладка".to_owned();
             }
@@ -373,7 +373,7 @@ impl BrowserApp {
     }
 
     fn persist_data(&self) {
-        if let Err(err) = self.data.save(&self.storage_path) {
+        if let Err(err) = self.data.save(&self.paths.config_file) {
             error!("Could not save browser data: {err}");
         }
     }
@@ -498,7 +498,7 @@ impl BrowserApp {
                 let homepage = self.data.homepage.clone();
                 self.navigate_active(&homepage);
             }
-            "newTab" => self.create_tab(self.data.homepage.clone()),
+            "newTab" => self.create_tab(NEW_TAB_URL.to_owned()),
             "closeTab" => {
                 if let Some(id) = message.get("id").and_then(Value::as_u64) {
                     self.close_tab(id);
