@@ -172,7 +172,7 @@ impl BrowserApp {
 
     #[cfg(target_os = "windows")]
     fn update_memory_usage_targets(&self) {
-        let chrome_level = if self.window_focused {
+        let chrome_level = if self.window_focused && !self.data.settings.low_memory_mode {
             MemoryUsageLevel::Normal
         } else {
             MemoryUsageLevel::Low
@@ -521,7 +521,11 @@ impl BrowserApp {
             }
             "home" => {
                 let homepage = self.data.homepage.clone();
-                self.navigate_active(&homepage);
+                if homepage == NEW_TAB_URL {
+                    self.create_tab(NEW_TAB_URL.to_owned());
+                } else {
+                    self.navigate_active(&homepage);
+                }
             }
             "newTab" => self.create_tab(NEW_TAB_URL.to_owned()),
             "closeTab" => {
@@ -685,7 +689,9 @@ impl BrowserApp {
                 }
             }
             "launchOnStartup" => {
-                if let Some(enabled) = value.as_bool() {
+                if self.paths.portable {
+                    self.toast = "Автозапуск недоступен в портативном режиме".to_owned();
+                } else if let Some(enabled) = value.as_bool() {
                     match crate::startup::set_startup_enabled(enabled) {
                         Ok(()) => self.data.settings.launch_on_startup = enabled,
                         Err(error) => self.toast = format!("Не удалось изменить автозапуск: {error}"),
