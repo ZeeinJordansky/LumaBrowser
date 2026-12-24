@@ -193,6 +193,7 @@ fn is_http_url(value: &str) -> bool {
 
 #[derive(Clone, Debug)]
 pub struct AppPaths {
+    pub install_dir: PathBuf,
     pub data_dir: PathBuf,
     pub config_file: PathBuf,
     pub webview_dir: PathBuf,
@@ -240,6 +241,7 @@ impl AppPaths {
             .unwrap_or_else(|| data_dir.join("Downloads"));
 
         Self {
+            install_dir: executable_dir,
             config_file: data_dir.join("browser-data.json"),
             webview_dir: data_dir.join("WebView"),
             extensions_dir: data_dir.join("Extensions"),
