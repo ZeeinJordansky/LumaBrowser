@@ -197,12 +197,8 @@ impl BrowserApp {
         }
 
         let bounds = self.content_bounds();
-        let Some(window) = self.window.as_ref() else {
-            return;
-        };
-        let Some(context) = self.web_context.as_mut() else {
-            return;
-        };
+        let Some(window) = self.window.as_ref() else { return; };
+        let Some(context) = self.web_context.as_mut() else { return; };
 
         for tab in &self.tabs {
             let _ = tab.webview.set_visible(false);
@@ -215,20 +211,24 @@ impl BrowserApp {
         let load_proxy = self.proxy.clone();
         let popup_proxy = self.proxy.clone();
         let download_proxy = self.proxy.clone();
-        let initial_url = if url.trim().is_empty() {
-            DEFAULT_HOME.to_owned()
-        } else {
-            url
-        };
-
-        let downloads_directory = UserDirs::new()
-            .and_then(|dirs| dirs.download_dir().map(PathBuf::from))
-            .unwrap_or_else(|| std::env::temp_dir().join("LumaBrowser-Downloads"));
+        let initial_url = if url.trim().is_empty() { NEW_TAB_URL.to_owned() } else { url };
+        let downloads_directory = self.paths.downloads_dir.clone();
         let _ = fs::create_dir_all(&downloads_directory);
 
-        let builder = WebViewBuilder::new_with_web_context(context)
+        let builder = WebViewBuilder::new_with_web_context(context);
+        #[cfg(target_os = "windows")]
+        let builder = builder
+            .with_browser_extensions_enabled(self.data.settings.extensions_enabled)
+            .with_extensions_path(self.paths.extensions_dir.clone());
+
+        let builder = if initial_url == NEW_TAB_URL {
+            builder.with_html(include_str!("../ui/newtab.html"))
+        } else {
+            builder.with_url(initial_url.clone())
+        };
+
+        let builder = builder
             .with_bounds(bounds)
-            .with_url(initial_url.clone())
             .with_visible(true)
             .with_clipboard(true)
             .with_back_forward_navigation_gestures(true)
@@ -276,7 +276,7 @@ impl BrowserApp {
                 info!("Created browser tab {id}");
             }
             Err(err) => {
-                error!("Could not create a browser tab: {err}");
+                error!("Could not create browser tab: {err}");
                 self.toast = format!("Не удалось открыть вкладку: {err}");
                 if let Some(active) = self.active_tab() {
                     let _ = active.webview.set_visible(true);
