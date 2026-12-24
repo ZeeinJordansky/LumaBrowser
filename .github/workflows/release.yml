@@ -1,6 +1,9 @@
-name: Windows build and release
+name: Windows build, installer and release
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -12,9 +15,9 @@ concurrency:
 
 jobs:
   windows-x64:
-    name: Build Windows x64
+    name: Test, build and package Windows x64
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout source
@@ -29,47 +32,81 @@ jobs:
       - name: Run unit tests
         run: cargo test --all-targets
 
-      - name: Build optimized executable
+      - name: Build optimized GUI executable
         run: cargo build --release
 
-      - name: Package portable application
+      - name: Install Inno Setup 6
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path .\dist\LumaBrowser | Out-Null
-          Copy-Item .\target\release\LumaBrowser.exe .\dist\LumaBrowser.exe
-          Copy-Item .\target\release\LumaBrowser.exe .\dist\LumaBrowser\LumaBrowser.exe
-          Copy-Item .\README.md .\dist\LumaBrowser\README.md
-          Copy-Item .\LICENSE .\dist\LumaBrowser\LICENSE
-          Copy-Item .\CHANGELOG.md .\dist\LumaBrowser\CHANGELOG.md
-          Compress-Archive -Path .\dist\LumaBrowser\* -DestinationPath .\dist\LumaBrowser-windows-x64.zip -CompressionLevel Optimal -Force
+          choco install innosetup --no-progress -y
+          $iscc = Join-Path $env:ProgramFiles(x86) 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            throw "Inno Setup compiler not found: $iscc"
+          }
+          "ISCC_PATH=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Upload build artifacts
+      - name: Download official WebView2 Evergreen bootstrapper
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile '.\installer\MicrosoftEdgeWebView2Setup.exe'
+          if ((Get-Item '.\installer\MicrosoftEdgeWebView2Setup.exe').Length -lt 100KB) {
+            throw 'The downloaded WebView2 bootstrapper is unexpectedly small.'
+          }
+
+      - name: Package portable application and compile installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path '.\dist' | Out-Null
+          Copy-Item '.\target\release\LumaBrowser.exe' '.\dist\LumaBrowser.exe' -Force
+          $portable = '.\dist\LumaBrowser-Portable-x64'
+          New-Item -ItemType Directory -Force -Path $portable | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $portable 'Data') | Out-Null
+          Copy-Item '.\target\release\LumaBrowser.exe' (Join-Path $portable 'LumaBrowser.exe') -Force
+          Copy-Item '.\README.md' (Join-Path $portable 'README.md') -Force
+          Copy-Item '.\LICENSE' (Join-Path $portable 'LICENSE') -Force
+          Copy-Item '.\CHANGELOG.md' (Join-Path $portable 'CHANGELOG.md') -Force
+          Set-Content -Path (Join-Path $portable 'portable.flag') -Value 'portable profile' -Encoding ascii
+          Compress-Archive -Path (Join-Path $portable '*') -DestinationPath '.\dist\LumaBrowser-Portable-x64.zip' -CompressionLevel Optimal -Force
+          & $env:ISCC_PATH /Qp '.\installer\LumaBrowser.iss'
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+          }
+          $required = @('.\dist\LumaBrowser.exe', '.\dist\LumaBrowser-Portable-x64.zip', '.\dist\LumaBrowser-Setup-x64.exe')
+          foreach ($file in $required) {
+            if (-not (Test-Path $file)) {
+              throw "Expected release asset was not created: $file"
+            }
+          }
+
+      - name: Upload Windows release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LumaBrowser-windows-x64
+          name: LumaBrowser-windows-x64-v0.2.0
           path: |
             dist/LumaBrowser.exe
-            dist/LumaBrowser-windows-x64.zip
+            dist/LumaBrowser-Portable-x64.zip
+            dist/LumaBrowser-Setup-x64.exe
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
-      - name: Publish or update GitHub Release
+      - name: Publish or update GitHub Release v0.2.0
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'v0.1.0'
-
+          $tag = 'v0.2.0'
+          $assets = @('.\dist\LumaBrowser.exe', '.\dist\LumaBrowser-Portable-x64.zip', '.\dist\LumaBrowser-Setup-x64.exe')
           gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag .\dist\LumaBrowser.exe .\dist\LumaBrowser-windows-x64.zip --clobber --repo $env:GITHUB_REPOSITORY
+            gh release upload $tag @assets --clobber --repo $env:GITHUB_REPOSITORY
           }
           else {
-            gh release create $tag .\dist\LumaBrowser.exe .\dist\LumaBrowser-windows-x64.zip --title 'LumaBrowser v0.1.0' --notes-file .\CHANGELOG.md --target $env:GITHUB_SHA --latest --repo $env:GITHUB_REPOSITORY
+            gh release create $tag @assets --title 'LumaBrowser v0.2.0' --notes-file '.\release-notes-v0.2.0.md' --target $env:GITHUB_SHA --latest --repo $env:GITHUB_REPOSITORY
           }
-
           if ($LASTEXITCODE -ne 0) {
-            throw 'GitHub Release publishing failed.'
+            throw 'GitHub Release v0.2.0 publishing failed.'
           }
