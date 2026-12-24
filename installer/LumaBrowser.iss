@@ -112,7 +112,7 @@ Source: "..\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "MicrosoftEdgeWebView2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: not IsWebView2Installed
 
 [Dirs]
-Name: "{code:GetDataDirectoryForCreate}"; Permissions: users-modify; Flags: uninsneveruninstall; Check: not IsPortableMode
+Name: "{code:GetDataDirectoryForCreate}"; Permissions: users-modify; Flags: uninsneveruninstall; Check: IsAdminInstallMode and (not IsPortableMode)
 
 [Icons]
 Name: "{group}\LumaBrowser"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: startmenu; Check: not IsPortableMode
