@@ -2,6 +2,7 @@
 
 mod app;
 mod importer;
+mod instance;
 mod model;
 mod startup;
 mod updater;
