@@ -107,7 +107,7 @@ impl BrowserData {
         }
 
         let temporary_path = path.with_extension("json.tmp");
-        let bytes = serde_json::to_vec_pretty(self)?;
+        let bytes = serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?;
         fs::write(&temporary_path, bytes)?;
 
         if path.exists() {
@@ -282,6 +282,7 @@ impl BrowserApp {
             return;
         }
 
+        let bounds = self.content_bounds();
         let Some(window) = self.window.as_ref() else {
             return;
         };
@@ -311,7 +312,6 @@ impl BrowserApp {
             .unwrap_or_else(|| std::env::temp_dir().join("LumaBrowser-Downloads"));
         let _ = fs::create_dir_all(&downloads_directory);
 
-        let bounds = self.content_bounds();
         let builder = WebViewBuilder::new_with_web_context(context)
             .with_bounds(bounds)
             .with_url(initial_url.clone())
