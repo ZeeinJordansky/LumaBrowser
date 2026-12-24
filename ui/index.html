@@ -661,14 +661,10 @@
       general.append(makeToggle("Запускать вместе с Windows", settings.launch_on_startup, value => send("setSetting", { name: "launchOnStartup", value })));
       general.append(action("Проверить обновления", "checkUpdates", true));
       general.append(action("Открыть загрузки", "openDownloads", false));
-      general.append(action("Google Аккаунт", "openGoogle", false));
       const googleNote = document.createElement("div");
       googleNote.className = "setting-description";
       googleNote.textContent = "Вход в Google открывает обычную страницу Google. Собственная Google Sync-служба как в Chrome не реализована.";
       general.append(googleNote);
-
-      const defaultBrowser = addSettingCard(grid, "Браузер по умолчанию", "Windows не позволяет стороннему приложению назначить себя браузером без подтверждения пользователя.");
-      defaultBrowser.append(action("Открыть настройки Windows", "openDefaultApps", false));
 
       return grid;
     }
