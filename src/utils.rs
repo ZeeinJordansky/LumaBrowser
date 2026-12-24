@@ -14,7 +14,11 @@ pub fn is_safe_navigation(value: String) -> bool {
     }
 
     Url::parse(&value)
-        .map(|url| matches!(url.scheme(), "http" | "https"))
+        .map(|url| {
+            matches!(url.scheme(), "http" | "https")
+                || (url.scheme() == "tauri"
+                    && matches!(url.host_str(), Some("localhost" | "tauri.localhost")))
+        })
         .unwrap_or(false)
 }
 
