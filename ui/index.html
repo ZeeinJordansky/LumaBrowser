@@ -658,7 +658,14 @@
 
       const general = addSettingCard(grid, "Общие настройки", "Дополнительные функции приложения.");
       general.append(makeToggle("Проверять обновления", settings.auto_update_checks !== false, value => send("setSetting", { name: "autoUpdateChecks", value })));
-      general.append(makeToggle("Запускать вместе с Windows", settings.launch_on_startup, value => send("setSetting", { name: "launchOnStartup", value })));
+      if (!state.portable) {
+        general.append(makeToggle("Запускать вместе с Windows", settings.launch_on_startup, value => send("setSetting", { name: "launchOnStartup", value })));
+      } else {
+        const portableNote = document.createElement("div");
+        portableNote.className = "setting-description";
+        portableNote.textContent = "Автозапуск отключён: портативный режим не записывает настройки LumaBrowser в реестр.";
+        general.append(portableNote);
+      }
       general.append(action("Проверить обновления", "checkUpdates", true));
       general.append(action("Открыть загрузки", "openDownloads", false));
       const googleNote = document.createElement("div");
