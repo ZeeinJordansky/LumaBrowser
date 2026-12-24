@@ -112,7 +112,7 @@ Source: "..\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "MicrosoftEdgeWebView2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: not IsWebView2Installed
 
 [Dirs]
-Name: "{code:GetInstalledDataDirectory}"; Permissions: users-modify; Flags: uninsneveruninstall; Check: not IsPortableMode
+Name: "{code:GetDataDirectoryForCreate}"; Permissions: users-modify; Flags: uninsneveruninstall; Check: not IsPortableMode
 
 [Icons]
 Name: "{group}\LumaBrowser"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: startmenu; Check: not IsPortableMode
@@ -176,6 +176,25 @@ begin
 end;
 
 function GetInstalledDataDirectory(Param: String): String;
+var
+  SelectedPath, CommonPath: String;
+begin
+  if IsPortableMode then
+    Result := ExpandConstant('{app}\Data')
+  else if (DataDirPage <> nil) and (DataDirPage.Values[0] <> '') then
+  begin
+    SelectedPath := RemoveBackslashUnlessRoot(ExpandConstant(DataDirPage.Values[0]));
+    CommonPath := RemoveBackslashUnlessRoot(ExpandConstant('{commonappdata}\Jordansky\LumaBrowser'));
+    if IsAdminInstallMode and (CompareText(SelectedPath, CommonPath) = 0) then
+      Result := '@PROGRAMDATA@\Jordansky\LumaBrowser\@USERNAME@'
+    else
+      Result := SelectedPath;
+  end
+  else
+    Result := ExpandConstant('{localappdata}\Jordansky\LumaBrowser');
+end;
+
+function GetDataDirectoryForCreate(Param: String): String;
 begin
   if IsPortableMode then
     Result := ExpandConstant('{app}\Data')
@@ -315,7 +334,7 @@ begin
     end;
   end;
 
-  if CurPageID = wpSelectDir then
+  if CurPageID = DataDirPage.ID then
   begin
     if not GetSpaceOnDisk64(ExtractFileDrive(ExpandConstant(DataDirPage.Values[0])), FreeBytes, TotalBytes) then
     begin
@@ -368,6 +387,7 @@ var
   SearchRec: TFindRec;
   DataPath: String;
   PortableText: AnsiString;
+  ShellResult: Integer;
 begin
   if CurStep = ssInstall then
   begin
@@ -420,5 +440,5 @@ begin
   end;
 
   if (CurStep = ssDone) and IsTaskSelected('defaultbrowser') and (not IsPortableMode) then
-    ShellExec('', 'ms-settings:defaultapps', '', '', SW_SHOW, ewNoWait, SearchRec);
+    ShellExec('', 'ms-settings:defaultapps', '', '', SW_SHOW, ewNoWait, ShellResult);
 end;
