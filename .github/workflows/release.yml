@@ -35,12 +35,18 @@ jobs:
       - name: Build optimized GUI executable
         run: cargo build --release
 
-      - name: Install Inno Setup 6
+      - name: Locate Inno Setup 6
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          choco install innosetup --no-progress -y
-          $iscc = Join-Path $env:ProgramFiles(x86) 'Inno Setup 6\ISCC.exe'
+          $programFilesX86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          if ([string]::IsNullOrWhiteSpace($programFilesX86)) {
+            $programFilesX86 = $env:ProgramFiles
+          }
+          $iscc = Join-Path $programFilesX86 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
           if (-not (Test-Path $iscc)) {
             throw "Inno Setup compiler not found: $iscc"
           }
