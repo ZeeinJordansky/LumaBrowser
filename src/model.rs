@@ -258,10 +258,6 @@ impl AppPaths {
     }
 
     pub fn migrate_legacy_profile(&self) -> std::io::Result<bool> {
-        if self.portable {
-            return Ok(false);
-        }
-
         let Some(project_dirs) = directories::ProjectDirs::from("com", "Jordansky", "LumaBrowser") else {
             return Ok(false);
         };
