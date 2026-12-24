@@ -273,6 +273,9 @@ impl AppPaths {
                 fs::create_dir_all(parent)?;
             }
             fs::copy(&legacy_config, &self.config_file)?;
+            if let Err(error) = fs::remove_file(&legacy_config) {
+                log::warn!("Copied legacy settings but could not remove the old file: {error}");
+            }
             migrated = true;
         }
 
@@ -287,6 +290,9 @@ impl AppPaths {
                 Err(_) => {
                     fs::create_dir_all(&self.webview_dir)?;
                     copy_directory_contents(&legacy_webview, &self.webview_dir)?;
+                    if let Err(error) = fs::remove_dir_all(&legacy_webview) {
+                        log::warn!("Copied legacy WebView2 data but could not remove the old folder: {error}");
+                    }
                     migrated = true;
                 }
             }
