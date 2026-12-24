@@ -47,8 +47,8 @@ VersionInfoProductVersion={#MyAppVersion}
 VersionInfoVersion=0.2.0.0
 
 [Languages]
-Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"; LicenseFile: "EULA.ru.txt"; InfoBeforeFile: "PRIVACY.ru.txt"
+Name: "english"; MessagesFile: "compiler:Default.isl"; LicenseFile: "EULA.txt"; InfoBeforeFile: "PRIVACY.txt"
 
 [CustomMessages]
 russian.DataPageTitle=Папка пользовательских данных
