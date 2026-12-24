@@ -1,0 +1,78 @@
+name: Windows build and release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lumabrowser-windows-release
+  cancel-in-progress: false
+
+jobs:
+  windows-x64:
+    name: Build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests
+        run: cargo test --all-targets
+
+      - name: Build optimized executable
+        run: cargo build --release
+
+      - name: Package portable application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path .\dist\LumaBrowser | Out-Null
+          Copy-Item .\target\release\LumaBrowser.exe .\dist\LumaBrowser.exe
+          Copy-Item .\target\release\LumaBrowser.exe .\dist\LumaBrowser\LumaBrowser.exe
+          Copy-Item .\README.md .\dist\LumaBrowser\README.md
+          Copy-Item .\LICENSE .\dist\LumaBrowser\LICENSE
+          Copy-Item .\CHANGELOG.md .\dist\LumaBrowser\CHANGELOG.md
+          Compress-Archive -Path .\dist\LumaBrowser\* -DestinationPath .\dist\LumaBrowser-windows-x64.zip -CompressionLevel Optimal -Force
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumaBrowser-windows-x64
+          path: |
+            dist/LumaBrowser.exe
+            dist/LumaBrowser-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'v0.1.0'
+
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag .\dist\LumaBrowser.exe .\dist\LumaBrowser-windows-x64.zip --clobber --repo $env:GITHUB_REPOSITORY
+          }
+          else {
+            gh release create $tag .\dist\LumaBrowser.exe .\dist\LumaBrowser-windows-x64.zip --title 'LumaBrowser v0.1.0' --notes-file .\CHANGELOG.md --target $env:GITHUB_SHA --latest --repo $env:GITHUB_REPOSITORY
+          }
+
+          if ($LASTEXITCODE -ne 0) {
+            throw 'GitHub Release publishing failed.'
+          }
