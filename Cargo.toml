@@ -16,6 +16,9 @@ env_logger = "0.11"
 log = "0.4"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+rusqlite = { version = "0.37", features = ["bundled"] }
+semver = "1.0"
+ureq = { version = "3", features = ["json"] }
 url = "2.5"
 winit = "0.30.13"
 wry = "0.58.2"
