@@ -1,4 +1,4 @@
-#define MyAppName "LumaBrowser"
+﻿#define MyAppName "LumaBrowser"
 #define MyAppVersion "0.2.0"
 #define MyAppPublisher "Jordansky"
 #define MyAppURL "https://github.com/ZeeinJordansky/LumaBrowser"
