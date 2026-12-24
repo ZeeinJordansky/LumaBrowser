@@ -107,6 +107,8 @@ impl BrowserApp {
             }
         }
         self.data = BrowserData::load(&self.paths.config_file);
+        self.data.settings.launch_on_startup = !self.paths.portable
+            && crate::startup::is_startup_enabled();
         self.memory_limit_mb.store(
             self.data.settings.memory_limit_mb.clamp(256, 32768),
             Ordering::Relaxed,
