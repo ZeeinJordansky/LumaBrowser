@@ -138,6 +138,8 @@ Name: "{autodesktop}\LumaBrowser"; Filename: "{app}\{#MyAppExeName}"; WorkingDir
 ; Data path selected in the wizard. Per-user installs use HKCU; all-users installs use HKLM.
 Root: HKCU; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueName: "DataDirectory"; ValueData: "{code:GetInstalledDataDirectory}"; Check: (not IsAdminInstallMode) and (not IsPortableMode)
 Root: HKLM; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueName: "DataDirectory"; ValueData: "{code:GetInstalledDataDirectory}"; Check: IsAdminInstallMode and (not IsPortableMode)
+Root: HKCU; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueName: "InstallScope"; ValueData: "User"; Check: (not IsAdminInstallMode) and (not IsPortableMode)
+Root: HKLM; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueName: "InstallScope"; ValueData: "Machine"; Check: IsAdminInstallMode and (not IsPortableMode)
 ; Startup is always per-user, including on all-users installations.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LumaBrowser"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
 [Run]

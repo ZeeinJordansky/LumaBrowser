@@ -383,14 +383,30 @@ fn installed_data_directory() -> Option<PathBuf> {
     let machine = RegKey::predef(HKEY_LOCAL_MACHINE);
     let registry_key = "Software\\Jordansky\\LumaBrowser";
 
-    let value = current_user
-        .open_subkey(registry_key)
-        .ok()
-        .and_then(|key| key.get_value::<String, _>("DataDirectory").ok())
-        .or_else(|| {
-            machine.open_subkey(registry_key).ok()
-                .and_then(|key| key.get_value::<String, _>("DataDirectory").ok())
-        })?;
+    let user_key = current_user.open_subkey(registry_key).ok();
+    let machine_key = machine.open_subkey(registry_key).ok();
+
+    let user_scope = user_key
+        .as_ref()
+        .and_then(|key| key.get_value::<String, _>("InstallScope").ok());
+    let machine_scope = machine_key
+        .as_ref()
+        .and_then(|key| key.get_value::<String, _>("InstallScope").ok());
+
+    let user_value = user_key
+        .as_ref()
+        .and_then(|key| key.get_value::<String, _>("DataDirectory").ok());
+    let machine_value = machine_key
+        .as_ref()
+        .and_then(|key| key.get_value::<String, _>("DataDirectory").ok());
+
+    let value = if user_scope.as_deref() == Some("User") {
+        user_value.or(machine_value)
+    } else if machine_scope.as_deref() == Some("Machine") {
+        machine_value.or(user_value)
+    } else {
+        user_value.or(machine_value)
+    }?;
 
     if value.trim().is_empty() {
         return None;
@@ -409,7 +425,6 @@ fn installed_data_directory() -> Option<PathBuf> {
 
     Some(PathBuf::from(expanded))
 }
-
 #[cfg(not(target_os = "windows"))]
 fn installed_data_directory() -> Option<PathBuf> {
     None
