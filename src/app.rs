@@ -99,6 +99,12 @@ impl BrowserApp {
         if let Err(error) = self.paths.create_directories() {
             error!("Could not create LumaBrowser data directories: {error}");
             self.toast = format!("Не удалось создать папку данных: {error}");
+        } else {
+            match self.paths.migrate_legacy_profile() {
+                Ok(true) => info!("Migrated browser profile from the 0.1.0 data layout"),
+                Ok(false) => {}
+                Err(error) => warn!("Could not migrate the legacy browser profile: {error}"),
+            }
         }
         self.data = BrowserData::load(&self.paths.config_file);
         self.memory_limit_mb.store(
