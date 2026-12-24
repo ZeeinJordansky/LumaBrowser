@@ -217,9 +217,13 @@ impl AppPaths {
                 .map(PathBuf::from)
         });
 
+        let installed_data_dir = installed_data_directory();
+
         let data_dir = if portable {
             executable_dir.join("Data")
         } else if let Some(path) = explicit_data_dir {
+            path
+        } else if let Some(path) = installed_data_dir {
             path
         } else if let Some(local) = std::env::var_os("LOCALAPPDATA") {
             PathBuf::from(local).join("Jordansky").join("LumaBrowser")
@@ -252,4 +256,23 @@ impl AppPaths {
         fs::create_dir_all(&self.downloads_dir)?;
         Ok(())
     }
+}
+
+
+#[cfg(target_os = "windows")]
+fn installed_data_directory() -> Option<PathBuf> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+
+    let current_user = RegKey::predef(HKEY_CURRENT_USER);
+    current_user
+        .open_subkey("Software\\Jordansky\\LumaBrowser")
+        .ok()
+        .and_then(|key| key.get_value::<String, _>("DataDirectory").ok())
+        .filter(|value| !value.trim().is_empty())
+        .map(PathBuf::from)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn installed_data_directory() -> Option<PathBuf> {
+    None
 }
