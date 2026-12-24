@@ -261,15 +261,30 @@ impl AppPaths {
 
 #[cfg(target_os = "windows")]
 fn installed_data_directory() -> Option<PathBuf> {
-    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    use winreg::{enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}, RegKey};
 
     let current_user = RegKey::predef(HKEY_CURRENT_USER);
-    current_user
-        .open_subkey("Software\\Jordansky\\LumaBrowser")
+    let machine = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let registry_key = "Software\\Jordansky\\LumaBrowser";
+
+    let value = current_user
+        .open_subkey(registry_key)
         .ok()
         .and_then(|key| key.get_value::<String, _>("DataDirectory").ok())
-        .filter(|value| !value.trim().is_empty())
-        .map(PathBuf::from)
+        .or_else(|| {
+            machine.open_subkey(registry_key).ok()
+                .and_then(|key| key.get_value::<String, _>("DataDirectory").ok())
+        })?;
+
+    if value.trim().is_empty() {
+        return None;
+    }
+
+    let expanded = std::env::var("LOCALAPPDATA")
+        .map(|local| value.replace("@LOCALAPPDATA@", &local))
+        .unwrap_or(value);
+
+    Some(PathBuf::from(expanded))
 }
 
 #[cfg(not(target_os = "windows"))]
