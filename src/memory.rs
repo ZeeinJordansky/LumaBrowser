@@ -8,8 +8,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-const CHECK_INTERVAL: Duration = Duration::from_secs(8);
-const MIN_TRIM_INTERVAL: Duration = Duration::from_secs(45);
+const CHECK_INTERVAL: Duration = Duration::from_secs(4);
+const MIN_TRIM_INTERVAL: Duration = Duration::from_secs(20);
 
 pub fn start_monitor(
     memory_limit_mb: Arc<AtomicU32>,
