@@ -1,5 +1,9 @@
 use std::{
     collections::HashSet,
+    sync::{
+        atomic::{AtomicU32, Ordering},
+        Arc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -8,7 +12,7 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(8);
 const MIN_TRIM_INTERVAL: Duration = Duration::from_secs(45);
 
 pub fn start_monitor(
-    memory_limit_mb: u32,
+    memory_limit_mb: Arc<AtomicU32>,
     on_trim: impl Fn(u64, u64, usize) + Send + Sync + 'static,
 ) {
     thread::spawn(move || {
@@ -17,7 +21,7 @@ pub fn start_monitor(
 
         loop {
             thread::sleep(CHECK_INTERVAL);
-            let limit = memory_limit_mb.max(256) as u64;
+            let limit = memory_limit_mb.load(Ordering::Relaxed).clamp(256, 32768) as u64;
             let before = process_tree_working_set_mb();
 
             if before <= limit || last_trim.elapsed() < MIN_TRIM_INTERVAL {
