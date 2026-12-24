@@ -466,12 +466,7 @@ impl BrowserApp {
         }
 
         if let Some(window) = &self.window {
-            let title = if current_title.trim().is_empty() {
-                APP_NAME.to_owned()
-            } else {
-                format!("{current_title} — {APP_NAME}")
-            };
-            window.set_title(&title);
+            window.set_title(APP_NAME);
         }
 
         self.toast.clear();
@@ -1096,6 +1091,16 @@ fn is_valid_accent(value: &str) -> bool {
 
 pub fn run() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+
+    #[cfg(target_os = "windows")]
+    let _instance_guard = match crate::instance::SingleInstanceGuard::acquire() {
+        Ok(guard) => guard,
+        Err(message) => {
+            log::warn!("{message}");
+            return;
+        }
+    };
+
     let event_loop = match EventLoop::<UserEvent>::with_user_event().build() {
         Ok(event_loop) => event_loop,
         Err(err) => { eprintln!("LumaBrowser could not initialize its event loop: {err}"); return; }
