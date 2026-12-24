@@ -453,8 +453,13 @@ impl BrowserApp {
 
         if let Some(tab) = self.active_tab() {
             if tab.url == NEW_TAB_URL {
-                if let Ok(shortcuts) = serde_json::to_string(&self.data.shortcuts) {
-                    let script = format!("window.setLumaShortcuts?.({shortcuts});");
+                if let (Ok(shortcuts), Ok(settings)) = (
+                    serde_json::to_string(&self.data.shortcuts),
+                    serde_json::to_string(&self.data.settings),
+                ) {
+                    let script = format!(
+                        "window.setLumaShortcuts?.({shortcuts});window.setLumaSettings?.({settings});"
+                    );
                     let _ = tab.webview.evaluate_script(&script);
                 }
             }
