@@ -163,11 +163,13 @@ impl BrowserApp {
         }
 
         for tab in &self.tabs {
-            let is_active = self.window_focused && self.active_tab_id == Some(tab.id);
-            let level = if is_active {
-                MemoryUsageLevel::Normal
-            } else {
+            let reduce_memory = self.data.settings.low_memory_mode
+                || !self.window_focused
+                || self.active_tab_id != Some(tab.id);
+            let level = if reduce_memory {
                 MemoryUsageLevel::Low
+            } else {
+                MemoryUsageLevel::Normal
             };
             let _ = tab.webview.set_memory_usage_level(level);
         }
