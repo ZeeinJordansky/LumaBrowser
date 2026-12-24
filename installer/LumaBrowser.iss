@@ -7,7 +7,7 @@
 #define WebView2RuntimeId "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 [Setup]
-AppId={{#MyAppId}
+AppId={{A42A7D33-8EC4-4AF3-9A2D-5B0AE431C3D7}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
