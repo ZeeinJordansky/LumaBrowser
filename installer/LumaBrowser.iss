@@ -419,6 +419,9 @@ begin
 
   if CurStep = ssPostInstall then
   begin
+    if IsTaskSelected('importdata') then
+      SaveStringToFile(ExpandConstant('{app}\import-data.flag'), 'import on first launch', False);
+
     if IsPortableMode then
     begin
       PortableText := 'portable profile';
