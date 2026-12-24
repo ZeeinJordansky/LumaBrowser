@@ -51,9 +51,11 @@ struct BrowserApp {
     active_tab_id: Option<u64>,
     next_tab_id: u64,
     data: BrowserData,
-    storage_path: PathBuf,
+    paths: AppPaths,
     panel: Option<String>,
     toast: String,
+    update_available: Option<crate::updater::UpdateInfo>,
+    update_error: Option<String>,
     chrome_ready: bool,
     modifiers: ModifiersState,
     window_focused: bool,
@@ -70,34 +72,23 @@ impl BrowserApp {
             active_tab_id: None,
             next_tab_id: 1,
             data: BrowserData::default(),
-            storage_path: PathBuf::new(),
+            paths: AppPaths::resolve(),
             panel: None,
             toast: String::new(),
+            update_available: None,
+            update_error: None,
             chrome_ready: false,
             modifiers: ModifiersState::empty(),
             window_focused: true,
         }
     }
 
-    fn initialize_paths(&mut self) -> PathBuf {
-        let project_dirs = ProjectDirs::from("com", "Jordansky", "LumaBrowser");
-        let local_root = project_dirs
-            .as_ref()
-            .map(|dirs| dirs.data_local_dir().to_path_buf())
-            .unwrap_or_else(|| std::env::temp_dir().join(APP_NAME));
-        let config_root = project_dirs
-            .as_ref()
-            .map(|dirs| dirs.config_dir().to_path_buf())
-            .unwrap_or_else(|| local_root.clone());
-
-        self.storage_path = config_root.join("browser-data.json");
-        if let Err(err) = fs::create_dir_all(&local_root) {
-            warn!("Could not create browser profile directory: {err}");
+    fn initialize_paths(&mut self) {
+        if let Err(error) = self.paths.create_directories() {
+            error!("Could not create LumaBrowser data directories: {error}");
+            self.toast = format!("Не удалось создать папку данных: {error}");
         }
-        if let Err(err) = fs::create_dir_all(&config_root) {
-            warn!("Could not create configuration directory: {err}");
-        }
-        local_root.join("webview-profile")
+        self.data = BrowserData::load(&self.paths.config_file);
     }
 
     fn chrome_height(&self) -> f64 {
