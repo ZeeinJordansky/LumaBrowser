@@ -1,0 +1,255 @@
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+pub const DEFAULT_HOME: &str = "luma://newtab";
+pub const MAX_HISTORY: usize = 500;
+pub const MAX_SHORTCUTS: usize = 16;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Bookmark {
+    pub title: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HistoryEntry {
+    pub title: String,
+    pub url: String,
+    pub visited_at: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Shortcut {
+    pub title: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BrowserSettings {
+    pub theme: String,
+    pub accent: String,
+    pub low_memory_mode: bool,
+    pub memory_limit_mb: u32,
+    pub extensions_enabled: bool,
+    pub auto_update_checks: bool,
+    pub launch_on_startup: bool,
+    pub search_provider: String,
+}
+
+impl Default for BrowserSettings {
+    fn default() -> Self {
+        Self {
+            theme: "dark".to_owned(),
+            accent: "#69d5d9".to_owned(),
+            low_memory_mode: false,
+            memory_limit_mb: 1536,
+            extensions_enabled: false,
+            auto_update_checks: true,
+            launch_on_startup: false,
+            search_provider: "duckduckgo".to_owned(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BrowserData {
+    pub homepage: String,
+    pub bookmarks: Vec<Bookmark>,
+    pub history: Vec<HistoryEntry>,
+    pub shortcuts: Vec<Shortcut>,
+    pub settings: BrowserSettings,
+    pub imported: bool,
+}
+
+impl Default for BrowserData {
+    fn default() -> Self {
+        Self {
+            homepage: DEFAULT_HOME.to_owned(),
+            bookmarks: Vec::new(),
+            history: Vec::new(),
+            shortcuts: vec![
+                Shortcut { title: "YouTube".to_owned(), url: "https://www.youtube.com/".to_owned() },
+                Shortcut { title: "GitHub".to_owned(), url: "https://github.com/".to_owned() },
+                Shortcut { title: "Wikipedia".to_owned(), url: "https://www.wikipedia.org/".to_owned() },
+                Shortcut { title: "Google".to_owned(), url: "https://www.google.com/".to_owned() },
+            ],
+            settings: BrowserSettings::default(),
+            imported: false,
+        }
+    }
+}
+
+impl BrowserData {
+    pub fn load(path: &Path) -> Self {
+        let loaded = match fs::read(path) {
+            Ok(bytes) => match serde_json::from_slice::<Self>(&bytes) {
+                Ok(data) => data,
+                Err(err) => {
+                    log::warn!("Could not parse browser data: {err}");
+                    Self::default()
+                }
+            },
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Self::default(),
+            Err(err) => {
+                log::warn!("Could not read browser data: {err}");
+                Self::default()
+            }
+        };
+
+        let mut data = loaded;
+        data.homepage = normalize_homepage(&data.homepage);
+        data.history.truncate(MAX_HISTORY);
+        data.shortcuts.truncate(MAX_SHORTCUTS);
+        data.settings.memory_limit_mb = data.settings.memory_limit_mb.clamp(256, 32768);
+        data
+    }
+
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+
+        let file_name = path.file_name().unwrap_or_default().to_string_lossy();
+        let temporary_path = path.with_file_name(format!("{file_name}.{}.tmp", std::process::id()));
+        let backup_path = path.with_file_name(format!("{file_name}.bak"));
+        let bytes = serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?;
+        fs::write(&temporary_path, bytes)?;
+
+        if path.exists() {
+            if backup_path.exists() {
+                fs::remove_file(&backup_path)?;
+            }
+            fs::rename(path, &backup_path)?;
+        }
+
+        match fs::rename(&temporary_path, path) {
+            Ok(()) => {
+                let _ = fs::remove_file(backup_path);
+                Ok(())
+            }
+            Err(err) => {
+                if backup_path.exists() {
+                    let _ = fs::rename(&backup_path, path);
+                }
+                let _ = fs::remove_file(&temporary_path);
+                Err(err)
+            }
+        }
+    }
+
+    pub fn add_history(&mut self, title: String, url: String) {
+        if !is_http_url(&url) {
+            return;
+        }
+
+        self.history.retain(|entry| entry.url != url);
+        self.history.insert(
+            0,
+            HistoryEntry {
+                title: if title.trim().is_empty() { url.clone() } else { title },
+                url,
+                visited_at: SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs(),
+            },
+        );
+        self.history.truncate(MAX_HISTORY);
+    }
+
+    pub fn add_shortcut(&mut self, shortcut: Shortcut) -> bool {
+        if !is_http_url(&shortcut.url) || self.shortcuts.len() >= MAX_SHORTCUTS {
+            return false;
+        }
+        self.shortcuts.retain(|item| item.url != shortcut.url);
+        self.shortcuts.push(shortcut);
+        true
+    }
+}
+
+fn normalize_homepage(value: &str) -> String {
+    if value == DEFAULT_HOME {
+        return DEFAULT_HOME.to_owned();
+    }
+    if let Ok(url) = url::Url::parse(value) {
+        if matches!(url.scheme(), "http" | "https") {
+            return url.to_string();
+        }
+    }
+    DEFAULT_HOME.to_owned()
+}
+
+fn is_http_url(value: &str) -> bool {
+    url::Url::parse(value)
+        .map(|url| matches!(url.scheme(), "http" | "https"))
+        .unwrap_or(false)
+}
+
+#[derive(Clone, Debug)]
+pub struct AppPaths {
+    pub data_dir: PathBuf,
+    pub config_file: PathBuf,
+    pub webview_dir: PathBuf,
+    pub extensions_dir: PathBuf,
+    pub downloads_dir: PathBuf,
+    pub portable: bool,
+}
+
+impl AppPaths {
+    pub fn resolve() -> Self {
+        let executable_dir = std::env::current_exe()
+            .ok()
+            .and_then(|path| path.parent().map(Path::to_path_buf))
+            .unwrap_or_else(std::env::temp_dir);
+
+        let args: Vec<String> = std::env::args().collect();
+        let portable = args.iter().any(|arg| arg == "--portable")
+            || executable_dir.join("portable.flag").exists();
+
+        let explicit_data_dir = args.iter().find_map(|arg| {
+            arg.strip_prefix("--data-dir=")
+                .map(PathBuf::from)
+        });
+
+        let data_dir = if portable {
+            executable_dir.join("Data")
+        } else if let Some(path) = explicit_data_dir {
+            path
+        } else if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            PathBuf::from(local).join("Jordansky").join("LumaBrowser")
+        } else {
+            directories::ProjectDirs::from("com", "Jordansky", "LumaBrowser")
+                .map(|dirs| dirs.data_local_dir().to_path_buf())
+                .unwrap_or_else(|| executable_dir.join("Data"))
+        };
+
+        let downloads_dir = std::env::var_os("USERPROFILE")
+            .map(PathBuf::from)
+            .map(|path| path.join("Downloads"))
+            .filter(|path| path.is_dir())
+            .unwrap_or_else(|| data_dir.join("Downloads"));
+
+        Self {
+            config_file: data_dir.join("browser-data.json"),
+            webview_dir: data_dir.join("WebView"),
+            extensions_dir: data_dir.join("Extensions"),
+            downloads_dir,
+            data_dir,
+            portable,
+        }
+    }
+
+    pub fn create_directories(&self) -> std::io::Result<()> {
+        fs::create_dir_all(&self.data_dir)?;
+        fs::create_dir_all(&self.webview_dir)?;
+        fs::create_dir_all(&self.extensions_dir)?;
+        fs::create_dir_all(&self.downloads_dir)?;
+        Ok(())
+    }
+}
