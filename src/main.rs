@@ -20,6 +20,8 @@ use wry::{
     dpi::{LogicalPosition, LogicalSize as WebLogicalSize},
     PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder,
 };
+#[cfg(target_os = "windows")]
+use wry::{MemoryUsageLevel, WebViewExtWindows};
 
 const APP_NAME: &str = "LumaBrowser";
 const HEADER_HEIGHT: f64 = 142.0;
@@ -163,6 +165,7 @@ struct BrowserApp {
     toast: String,
     chrome_ready: bool,
     modifiers: ModifiersState,
+    window_focused: bool,
 }
 
 impl BrowserApp {
@@ -181,6 +184,7 @@ impl BrowserApp {
             toast: String::new(),
             chrome_ready: false,
             modifiers: ModifiersState::empty(),
+            window_focused: true,
         }
     }
 
@@ -258,6 +262,32 @@ impl BrowserApp {
             let _ = tab
                 .webview
                 .set_visible(Some(tab.id) == self.active_tab_id);
+        }
+
+        #[cfg(target_os = "windows")]
+        self.update_memory_usage_targets();
+    }
+
+    #[cfg(target_os = "windows")]
+    fn update_memory_usage_targets(&self) {
+        let chrome_level = if self.window_focused {
+            MemoryUsageLevel::Normal
+        } else {
+            MemoryUsageLevel::Low
+        };
+
+        if let Some(chrome) = &self.chrome {
+            let _ = chrome.set_memory_usage_level(chrome_level);
+        }
+
+        for tab in &self.tabs {
+            let is_active = self.window_focused && self.active_tab_id == Some(tab.id);
+            let level = if is_active {
+                MemoryUsageLevel::Normal
+            } else {
+                MemoryUsageLevel::Low
+            };
+            let _ = tab.webview.set_memory_usage_level(level);
         }
     }
 
@@ -794,9 +824,12 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
 
         let chrome_proxy = self.proxy.clone();
         let ready_proxy = self.proxy.clone();
-        let chrome = match WebViewBuilder::new()
+        let chrome_bounds = self.chrome_bounds();
+        let window_ref = self.window.as_ref().expect("window was just created");
+        let context_ref = self.web_context.as_mut().expect("WebView2 context was just created");
+        let chrome = match WebViewBuilder::new_with_web_context(context_ref)
             .with_html(include_str!("../ui/index.html"))
-            .with_bounds(self.chrome_bounds())
+            .with_bounds(chrome_bounds)
             .with_background_color((17, 24, 39, 255))
             .with_ipc_handler(move |request| {
                 let _ = chrome_proxy.send_event(UserEvent::Ui(request.body().to_owned()));
@@ -806,7 +839,7 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
                     let _ = ready_proxy.send_event(UserEvent::ChromeReady);
                 }
             })
-            .build_as_child(self.window.as_ref().expect("window was just created"))
+            .build_as_child(window_ref)
         {
             Ok(chrome) => chrome,
             Err(err) => {
@@ -886,6 +919,11 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
                 event_loop.exit();
             }
             WindowEvent::Resized(_) => self.layout(),
+            WindowEvent::Focused(focused) => {
+                self.window_focused = focused;
+                #[cfg(target_os = "windows")]
+                self.update_memory_usage_targets();
+            }
             WindowEvent::ModifiersChanged(modifiers) => {
                 self.modifiers = modifiers.state();
             }
