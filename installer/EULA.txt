@@ -1,4 +1,4 @@
-LumaBrowser End User License Agreement
+﻿LumaBrowser End User License Agreement
 
 Version 0.2.0
 
