@@ -73,7 +73,7 @@ russian.RuntimeMissing=Microsoft Edge WebView2 Runtime не обнаружен. 
 russian.CleanWarning=Чистая переустановка удалит папку профиля и все локальные данные LumaBrowser. Продолжить?
 russian.PostInstallPin=Чтобы закрепить LumaBrowser на панели задач, запустите браузер, щёлкните его значок на панели задач правой кнопкой мыши и выберите «Закрепить на панели задач».
 russian.PostInstallPortable=Портативный режим включён. Все данные браузера будут храниться в папке Data рядом с приложением. Для удаления просто удалите папку приложения.
-russian.PostInstallStandard=Профиль сохранён отдельно от файлов браузера. Обычное удаление программы не удаляет ваши закладки и историю.
+russian.PostInstallStandard=Профиль сохранён отдельно от файлов браузера. Обычное удаление программы не удаляет закладки и историю. Для закрепления на панели задач запустите LumaBrowser, нажмите правой кнопкой на его значок на панели задач и выберите «Закрепить на панели задач».
 english.DataPageTitle=Browser data directory
 english.DataPageDescription=Choose where LumaBrowser stores your browser profile.
 english.DataPageSubCaption=Bookmarks, history, settings, cookies, cache and website data are stored here.
@@ -96,7 +96,7 @@ english.RuntimeMissing=Microsoft Edge WebView2 Runtime was not detected. Setup w
 english.CleanWarning=Clean reinstall deletes the LumaBrowser profile and all local browser data. Continue?
 english.PostInstallPin=To pin LumaBrowser to the taskbar, start the browser, right-click its taskbar icon and choose "Pin to taskbar".
 english.PostInstallPortable=Portable mode is enabled. Browser data is stored in the Data folder beside the application. Delete the application folder to remove it.
-english.PostInstallStandard=Your profile is stored separately from application files. Uninstalling the application normally preserves bookmarks and history.
+english.PostInstallStandard=Your profile is stored separately from application files. Uninstalling normally preserves bookmarks and history. To pin the browser, start LumaBrowser, right-click its taskbar icon and choose "Pin to taskbar".
 
 [Tasks]
 Name: "startmenu"; Description: "Добавить папку LumaBrowser в меню «Пуск» / Add LumaBrowser to Start Menu"; GroupDescription: "Ярлыки / Shortcuts:"; Flags: checkedonce; Check: not IsPortableMode
@@ -210,6 +210,9 @@ begin
   begin
     RegQueryStringValue(HKLM, AppUninstallKey, 'InstallLocation', PreviousInstallDirectory);
     RegQueryStringValue(HKLM, 'Software\Jordansky\LumaBrowser', 'DataDirectory', PreviousDataDirectory);
+    PreviousDataDirectory := StringChangeEx(PreviousDataDirectory, '@PROGRAMDATA@', ExpandConstant('{commonappdata}'), True);
+    PreviousDataDirectory := StringChangeEx(PreviousDataDirectory, '@LOCALAPPDATA@', ExpandConstant('{localappdata}'), True);
+    PreviousDataDirectory := StringChangeEx(PreviousDataDirectory, '@USERNAME@', GetUserNameString, True);
     Result := True;
   end;
 
@@ -217,6 +220,8 @@ begin
   begin
     RegQueryStringValue(HKCU, AppUninstallKey, 'InstallLocation', PreviousInstallDirectory);
     RegQueryStringValue(HKCU, 'Software\Jordansky\LumaBrowser', 'DataDirectory', PreviousDataDirectory);
+    PreviousDataDirectory := StringChangeEx(PreviousDataDirectory, '@LOCALAPPDATA@', ExpandConstant('{localappdata}'), True);
+    PreviousDataDirectory := StringChangeEx(PreviousDataDirectory, '@USERNAME@', GetUserNameString, True);
     Result := True;
   end;
 end;
@@ -237,6 +242,8 @@ begin
   DataDirPage.Add('');
   if PreviousDataDirectory <> '' then
     DataDirPage.Values[0] := PreviousDataDirectory
+  else if IsAdminInstallMode then
+    DataDirPage.Values[0] := ExpandConstant('{commonappdata}\Jordansky\LumaBrowser')
   else
     DataDirPage.Values[0] := ExpandConstant('{localappdata}\Jordansky\LumaBrowser');
 
