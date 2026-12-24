@@ -294,7 +294,7 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   FreeBytes, TotalBytes: Int64;
-  DirectoryName: String;
+  DirectoryName, DataPath, WarningText: String;
 begin
   Result := True;
 
@@ -323,7 +323,14 @@ begin
   begin
     if ExistingInstallPage.SelectedValueIndex = 1 then
     begin
-      if MsgBox(ExpandConstant('{cm:CleanWarning}'), mbConfirmation, MB_YESNO) <> IDYES then
+      DataPath := PreviousDataDirectory;
+      if DataPath = '' then
+        DataPath := ExpandConstant('{localappdata}\Jordansky\LumaBrowser');
+      if IsRussian then
+        WarningText := 'Чистая переустановка удалит локальный профиль и все его данные:' + #13#10 + DataPath + #13#10 + 'Продолжить?'
+      else
+        WarningText := 'Clean reinstall deletes the local browser profile and all its data:' + #13#10 + DataPath + #13#10 + 'Continue?';
+      if MsgBox(WarningText, mbConfirmation, MB_YESNO) <> IDYES then
       begin
         Result := False;
         Exit;
@@ -379,6 +386,21 @@ begin
   end;
 end;
 
+
+function IsSafeDataDeletionPath(const Path: String): Boolean;
+var
+  NormalizedPath: String;
+begin
+  NormalizedPath := RemoveBackslashUnlessRoot(Trim(Path));
+  Result := (Length(NormalizedPath) > 3)
+    and (CompareText(NormalizedPath, ExpandConstant('{windir}')) <> 0)
+    and (CompareText(NormalizedPath, ExpandConstant('{localappdata}')) <> 0)
+    and (CompareText(NormalizedPath, ExpandConstant('{appdata}')) <> 0)
+    and (CompareText(NormalizedPath, ExpandConstant('{commonappdata}')) <> 0)
+    and (CompareText(NormalizedPath, ExpandConstant('{userprofile}')) <> 0)
+    and (CompareText(NormalizedPath, ExpandConstant('{autopf}')) <> 0);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   SearchRec: TFindRec;
@@ -390,8 +412,7 @@ begin
     if ExistingInstall and (ExistingInstallPage.SelectedValueIndex = 1) then
     begin
       DataPath := PreviousDataDirectory;
-      if (DataPath <> '') and (Length(DataPath) > 3)
-        and (CompareText(ExcludeTrailingBackslash(DataPath), ExpandConstant('{windir}')) <> 0) then
+      if IsSafeDataDeletionPath(DataPath) then
         DelTree(DataPath, True, True, True);
     end;
   end;
