@@ -223,9 +223,9 @@ begin
   begin
     RegQueryStringValue(HKLM, AppUninstallKey, 'InstallLocation', PreviousInstallDirectory);
     RegQueryStringValue(HKLM, 'Software\Jordansky\LumaBrowser', 'DataDirectory', PreviousDataDirectory);
-    PreviousDataDirectory := StringChangeEx(PreviousDataDirectory, '@PROGRAMDATA@', ExpandConstant('{commonappdata}'), True);
-    PreviousDataDirectory := StringChangeEx(PreviousDataDirectory, '@LOCALAPPDATA@', ExpandConstant('{localappdata}'), True);
-    PreviousDataDirectory := StringChangeEx(PreviousDataDirectory, '@USERNAME@', GetUserNameString, True);
+    StringChangeEx(PreviousDataDirectory, '@PROGRAMDATA@', ExpandConstant('{commonappdata}'), True);
+    StringChangeEx(PreviousDataDirectory, '@LOCALAPPDATA@', ExpandConstant('{localappdata}'), True);
+    StringChangeEx(PreviousDataDirectory, '@USERNAME@', GetUserNameString, True);
     Result := True;
   end;
 
