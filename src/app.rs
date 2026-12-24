@@ -886,14 +886,25 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
             return;
         }
 
-        let profile_dir = self.initialize_paths();
-        self.data = BrowserData::load(&self.storage_path);
+        self.initialize_paths();
+        let profile_dir = if self.data.settings.extensions_enabled {
+            self.paths.webview_dir.join("ExtensionsEnabled")
+        } else {
+            self.paths.webview_dir.clone()
+        };
+        if let Err(error) = fs::create_dir_all(&profile_dir) {
+            error!("Could not create WebView2 profile directory: {error}");
+            event_loop.exit();
+            return;
+        }
         self.web_context = Some(WebContext::new(Some(profile_dir)));
 
         let mut attributes = Window::default_attributes()
             .with_title(APP_NAME)
             .with_inner_size(LogicalSize::new(1280.0, 820.0))
-            .with_min_inner_size(LogicalSize::new(760.0, 520.0));
+            .with_min_inner_size(LogicalSize::new(760.0, 520.0))
+            .with_decorations(false)
+            .with_resizable(true);
         if let Some(icon) = create_window_icon() {
             attributes = attributes.with_window_icon(Some(icon));
         }
@@ -913,12 +924,22 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
         let chrome_bounds = self.chrome_bounds();
         let window_ref = self.window.as_ref().expect("window was just created");
         let context_ref = self.web_context.as_mut().expect("WebView2 context was just created");
-        let chrome = match WebViewBuilder::new_with_web_context(context_ref)
+        let chrome_builder = WebViewBuilder::new_with_web_context(context_ref);
+        #[cfg(target_os = "windows")]
+        let chrome_builder = chrome_builder
+            .with_browser_extensions_enabled(self.data.settings.extensions_enabled)
+            .with_extensions_path(self.paths.extensions_dir.clone());
+        let chrome = match chrome_builder
             .with_html(include_str!("../ui/index.html"))
             .with_bounds(chrome_bounds)
             .with_background_color((17, 24, 39, 255))
             .with_ipc_handler(move |request| {
-                let _ = chrome_proxy.send_event(UserEvent::Ui(request.body().to_owned()));
+                let allowed_origin = request.uri().host() == Some("tauri.localhost")
+                    || request.uri().host() == Some("localhost")
+                    || request.uri().scheme_str() == Some("tauri");
+                if allowed_origin {
+                    let _ = chrome_proxy.send_event(UserEvent::Ui(request.body().to_owned()));
+                }
             })
             .with_on_page_load_handler(move |event, _url| {
                 if matches!(event, PageLoadEvent::Finished) {
@@ -938,6 +959,13 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
         self.chrome = Some(chrome);
         self.layout();
         self.create_tab(self.data.homepage.clone());
+
+        if std::env::args().any(|arg| arg == "--import-data") && !self.data.imported {
+            self.import_browser_data();
+        }
+        if self.data.settings.auto_update_checks {
+            self.request_update_check();
+        }
         info!("LumaBrowser started");
     }
 
@@ -962,20 +990,45 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
                 if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == tab_id) {
                     tab.loading = started;
                     if !started {
-                        tab.url = url;
+                        tab.url = if url.contains("tauri.localhost") || url.starts_with("tauri://") {
+                            NEW_TAB_URL.to_owned()
+                        } else {
+                            url
+                        };
                     }
                 }
                 if !started {
                     if let Some(tab) = self.tabs.iter().find(|tab| tab.id == tab_id) {
-                        self.data.add_history(tab.title.clone(), tab.url.clone());
+                        if is_web_url(&tab.url) {
+                            self.data.add_history(tab.title.clone(), tab.url.clone());
+                            self.persist_data();
+                        }
                     }
-                    self.persist_data();
                 }
                 self.update_chrome();
             }
             UserEvent::OpenNewTab(url) => {
-                let target = resolve_address(&url);
+                let target = resolve_address(&url, &self.data.settings.search_provider);
                 self.create_tab(target);
+            }
+            UserEvent::UpdateResult(result) => {
+                match result {
+                    Ok(Some(update)) => {
+                        self.update_error = None;
+                        self.update_available = Some(update);
+                        self.toast = "Доступно обновление LumaBrowser".to_owned();
+                    }
+                    Ok(None) => {
+                        self.update_error = None;
+                        self.update_available = None;
+                        self.toast = "Установлена последняя версия".to_owned();
+                    }
+                    Err(error) => {
+                        self.update_error = Some(error);
+                        self.toast = "Не удалось проверить обновления".to_owned();
+                    }
+                }
+                self.update_chrome();
             }
             UserEvent::DownloadFinished { path, success } => {
                 self.toast = match (success, path) {
