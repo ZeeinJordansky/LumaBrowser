@@ -72,6 +72,14 @@ russian.DiskSpaceLow=На выбранном диске недостаточно
 russian.RuntimeMissing=Microsoft Edge WebView2 Runtime не обнаружен. Установщик установит Evergreen Runtime перед запуском LumaBrowser.
 russian.CleanWarning=Чистая переустановка удалит папку профиля и все локальные данные LumaBrowser. Продолжить?
 russian.PostInstallPin=Чтобы закрепить LumaBrowser на панели задач, запустите браузер, щёлкните его значок на панели задач правой кнопкой мыши и выберите «Закрепить на панели задач».
+russian.ShortcutsGroup=Ярлыки:
+russian.AdditionalGroup=Дополнительные параметры:
+russian.StartMenuTask=Добавить папку LumaBrowser в меню «Пуск»
+russian.DesktopTask=Создать значок на рабочем столе
+russian.StartupTask=Запускать LumaBrowser при входе в Windows
+russian.ImportTask=Импортировать закладки и историю при первом запуске
+russian.LaunchBrowser=Запустить LumaBrowser
+russian.InstallingWebView2=Установка Microsoft Edge WebView2 Runtime...
 russian.PostInstallPortable=Портативный режим включён. Все данные браузера будут храниться в папке Data рядом с приложением. Для удаления просто удалите папку приложения.
 russian.PostInstallStandard=Профиль сохранён отдельно от файлов браузера. Обычное удаление программы не удаляет закладки и историю. Для закрепления на панели задач запустите LumaBrowser, нажмите правой кнопкой на его значок на панели задач и выберите «Закрепить на панели задач».
 english.DataPageTitle=Browser data directory
@@ -95,14 +103,22 @@ english.DiskSpaceLow=There is not enough free disk space. At least 100 MB is req
 english.RuntimeMissing=Microsoft Edge WebView2 Runtime was not detected. Setup will install the Evergreen Runtime before launching LumaBrowser.
 english.CleanWarning=Clean reinstall deletes the LumaBrowser profile and all local browser data. Continue?
 english.PostInstallPin=To pin LumaBrowser to the taskbar, start the browser, right-click its taskbar icon and choose "Pin to taskbar".
+english.ShortcutsGroup=Shortcuts:
+english.AdditionalGroup=Additional options:
+english.StartMenuTask=Add LumaBrowser to Start Menu
+english.DesktopTask=Create a desktop shortcut
+english.StartupTask=Start LumaBrowser when Windows starts
+english.ImportTask=Import bookmarks and history on first launch
+english.LaunchBrowser=Launch LumaBrowser
+english.InstallingWebView2=Installing Microsoft Edge WebView2 Runtime...
 english.PostInstallPortable=Portable mode is enabled. Browser data is stored in the Data folder beside the application. Delete the application folder to remove it.
 english.PostInstallStandard=Your profile is stored separately from application files. Uninstalling normally preserves bookmarks and history. To pin the browser, start LumaBrowser, right-click its taskbar icon and choose "Pin to taskbar".
 
 [Tasks]
-Name: "startmenu"; Description: "Добавить папку LumaBrowser в меню «Пуск» / Add LumaBrowser to Start Menu"; GroupDescription: "Ярлыки / Shortcuts:"; Flags: checkedonce; Check: not IsPortableMode
-Name: "desktopicon"; Description: "Создать значок на рабочем столе / Create a desktop icon"; GroupDescription: "Ярлыки / Shortcuts:"; Flags: unchecked; Check: not IsPortableMode
-Name: "startup"; Description: "Запускать LumaBrowser при входе в Windows / Start LumaBrowser when Windows starts"; GroupDescription: "Дополнительно / Additional options:"; Flags: unchecked; Check: not IsPortableMode
-Name: "importdata"; Description: "Импортировать закладки и историю при первом запуске / Import bookmarks and history on first launch"; GroupDescription: "Дополнительно / Additional options:"; Flags: unchecked
+Name: "startmenu"; Description: "{cm:StartMenuTask}"; GroupDescription: "{cm:ShortcutsGroup}"; Flags: checkedonce; Check: not IsPortableMode
+Name: "desktopicon"; Description: "{cm:DesktopTask}"; GroupDescription: "{cm:ShortcutsGroup}"; Flags: unchecked; Check: not IsPortableMode
+Name: "startup"; Description: "{cm:StartupTask}"; GroupDescription: "{cm:AdditionalGroup}"; Flags: unchecked; Check: not IsPortableMode
+Name: "importdata"; Description: "{cm:ImportTask}"; GroupDescription: "{cm:AdditionalGroup}"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\LumaBrowser.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -125,8 +141,8 @@ Root: HKLM; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueNa
 ; Startup is always per-user, including on all-users installations.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LumaBrowser"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
 [Run]
-Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Flags: runhidden waituntilterminated; Check: not IsWebView2Installed
-Filename: "{app}\{#MyAppExeName}"; Parameters: "{code:GetLaunchParameters}"; Description: "Запустить LumaBrowser / Launch LumaBrowser"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "{cm:InstallingWebView2}"; Flags: runhidden waituntilterminated; Check: not IsWebView2Installed
+Filename: "{app}\{#MyAppExeName}"; Parameters: "{code:GetLaunchParameters}"; Description: "{cm:LaunchBrowser}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked
 
 [Code]
 var
