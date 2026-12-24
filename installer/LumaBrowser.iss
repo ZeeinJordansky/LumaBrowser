@@ -136,8 +136,8 @@ Name: "{autodesktop}\LumaBrowser"; Filename: "{app}\{#MyAppExeName}"; WorkingDir
 
 [Registry]
 ; Data path selected in the wizard. Per-user installs use HKCU; all-users installs use HKLM.
-Root: HKCU; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueName: "DataDirectory"; ValueData: "{code:GetInstalledDataDirectory}"; Flags: uninsdeletevalue; Check: (not IsAdminInstallMode) and (not IsPortableMode)
-Root: HKLM; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueName: "DataDirectory"; ValueData: "{code:GetInstalledDataDirectory}"; Flags: uninsdeletevalue; Check: IsAdminInstallMode and (not IsPortableMode)
+Root: HKCU; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueName: "DataDirectory"; ValueData: "{code:GetInstalledDataDirectory}"; Check: (not IsAdminInstallMode) and (not IsPortableMode)
+Root: HKLM; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueName: "DataDirectory"; ValueData: "{code:GetInstalledDataDirectory}"; Check: IsAdminInstallMode and (not IsPortableMode)
 ; Startup is always per-user, including on all-users installations.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LumaBrowser"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
 [Run]
@@ -230,27 +230,42 @@ end;
 function FindExistingInstallation: Boolean;
 var
   UninstallString: String;
-  DataDirectory: String;
+  FoundDataDirectory: Boolean;
 begin
   AppUninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppId}_is1';
-  Result := False;
+  PreviousDataDirectory := '';
+  PreviousInstallDirectory := '';
 
+  FoundDataDirectory := RegQueryStringValue(
+    HKCU, 'Software\Jordansky\LumaBrowser', 'DataDirectory', PreviousDataDirectory);
+
+  if FoundDataDirectory then
+  begin
+    StringChangeEx(PreviousDataDirectory, '@LOCALAPPDATA@', ExpandConstant('{localappdata}'), True);
+    StringChangeEx(PreviousDataDirectory, '@USERNAME@', GetUserNameString, True);
+  end
+  else
+  begin
+    FoundDataDirectory := RegQueryStringValue(
+      HKLM, 'Software\Jordansky\LumaBrowser', 'DataDirectory', PreviousDataDirectory);
+    if FoundDataDirectory then
+    begin
+      StringChangeEx(PreviousDataDirectory, '@PROGRAMDATA@', ExpandConstant('{commonappdata}'), True);
+      StringChangeEx(PreviousDataDirectory, '@LOCALAPPDATA@', ExpandConstant('{localappdata}'), True);
+      StringChangeEx(PreviousDataDirectory, '@USERNAME@', GetUserNameString, True);
+    end;
+  end;
+
+  Result := False;
   if RegQueryStringValue(HKLM, AppUninstallKey, 'UninstallString', UninstallString) then
   begin
     RegQueryStringValue(HKLM, AppUninstallKey, 'InstallLocation', PreviousInstallDirectory);
-    RegQueryStringValue(HKLM, 'Software\Jordansky\LumaBrowser', 'DataDirectory', PreviousDataDirectory);
-    StringChangeEx(PreviousDataDirectory, '@PROGRAMDATA@', ExpandConstant('{commonappdata}'), True);
-    StringChangeEx(PreviousDataDirectory, '@LOCALAPPDATA@', ExpandConstant('{localappdata}'), True);
-    StringChangeEx(PreviousDataDirectory, '@USERNAME@', GetUserNameString, True);
     Result := True;
   end;
 
   if (not Result) and RegQueryStringValue(HKCU, AppUninstallKey, 'UninstallString', UninstallString) then
   begin
     RegQueryStringValue(HKCU, AppUninstallKey, 'InstallLocation', PreviousInstallDirectory);
-    RegQueryStringValue(HKCU, 'Software\Jordansky\LumaBrowser', 'DataDirectory', PreviousDataDirectory);
-    StringChangeEx(PreviousDataDirectory, '@LOCALAPPDATA@', ExpandConstant('{localappdata}'), True);
-    StringChangeEx(PreviousDataDirectory, '@USERNAME@', GetUserNameString, True);
     Result := True;
   end;
 end;
@@ -476,4 +491,14 @@ begin
     end;
   end;
 
+end;
+
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    RegDeleteValue(
+      HKCU,
+      'Software\Microsoft\Windows\CurrentVersion\Run',
+      'LumaBrowser');
 end;
