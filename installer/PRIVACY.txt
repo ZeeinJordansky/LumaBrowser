@@ -1,0 +1,23 @@
+LumaBrowser Privacy Policy
+Version 0.2.0
+
+1. Local data
+Bookmarks, browsing history, preferences, shortcuts, cookies, cached content, and website storage are saved in the profile directory selected by the user or configured by the installer. Portable mode keeps the browser profile under the application folder.
+
+2. Network requests
+When you navigate to a website, that website receives the requests and data normally sent by a browser. Search requests are sent to the search provider selected by the user. The built-in update checker contacts the public GitHub Releases API for ZeeinJordansky/LumaBrowser.
+
+3. Google and third-party accounts
+Signing in to Google opens Google's website in WebView2. LumaBrowser does not receive Google credentials, and this release does not provide Chrome Sync or a proprietary cloud-sync service.
+
+4. Telemetry
+This release does not include first-party analytics, advertising identifiers, or usage telemetry.
+
+5. Import
+The import feature reads bookmarks and browsing history from supported Chrome, Edge, and Firefox profiles. It does not import saved passwords. Imported data is copied into the LumaBrowser profile; source profiles are not modified.
+
+6. Data deletion
+Uninstalling the application normally preserves the profile. Use the clean reinstall option or remove the profile directory manually to delete local browser data. Portable profile data is stored in the Data directory beside the application.
+
+7. Contact
+Project and issue tracking: https://github.com/ZeeinJordansky/LumaBrowser
