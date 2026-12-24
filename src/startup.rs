@@ -30,3 +30,21 @@ pub fn set_startup_enabled(enabled: bool) -> Result<(), String> {
 pub fn set_startup_enabled(_enabled: bool) -> Result<(), String> {
     Err("Automatic startup is currently supported on Windows only.".to_owned())
 }
+
+
+#[cfg(target_os = "windows")]
+pub fn is_startup_enabled() -> bool {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+
+    RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Run")
+        .ok()
+        .and_then(|key| key.get_value::<String, _>("LumaBrowser").ok())
+        .map(|value| !value.trim().is_empty())
+        .unwrap_or(false)
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn is_startup_enabled() -> bool {
+    false
+}
