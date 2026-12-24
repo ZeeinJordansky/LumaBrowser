@@ -53,7 +53,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"; LicenseFile: "EULA.txt"; 
 [CustomMessages]
 russian.DataPageTitle=Папка пользовательских данных
 russian.DataPageDescription=Выберите расположение профиля браузера.
-russian.DataPageSubCaption=Здесь будут храниться закладки, история, настройки, cookies, кэш и данные сайтов.
+russian.DataPageSubCaption=Здесь будут храниться закладки, история, настройки, cookies, кэш и данные сайтов. При установке для всех пользователей каждому Windows-пользователю создаётся отдельная подпапка.
 russian.ProfileModeTitle=Режим хранения
 russian.ProfileModeDescription=Выберите стандартный или портативный профиль.
 russian.ProfileModeSubCaption=Портативный режим хранит данные рядом с браузером и не создаёт пользовательские записи LumaBrowser в реестре.
@@ -84,7 +84,7 @@ russian.PostInstallPortable=Портативный режим включён. В
 russian.PostInstallStandard=Профиль сохранён отдельно от файлов браузера. Обычное удаление программы не удаляет закладки и историю. Для закрепления на панели задач запустите LumaBrowser, нажмите правой кнопкой на его значок на панели задач и выберите «Закрепить на панели задач».
 english.DataPageTitle=Browser data directory
 english.DataPageDescription=Choose where LumaBrowser stores your browser profile.
-english.DataPageSubCaption=Bookmarks, history, settings, cookies, cache and website data are stored here.
+english.DataPageSubCaption=Bookmarks, history, settings, cookies, cache and website data are stored here. All-users installs create a separate subfolder for each Windows account.
 english.ProfileModeTitle=Storage mode
 english.ProfileModeDescription=Choose standard or portable profile storage.
 english.ProfileModeSubCaption=Portable mode stores browser data beside the application and removes LumaBrowser-specific registry entries.
@@ -183,19 +183,26 @@ end;
 
 function GetInstalledDataDirectory(Param: String): String;
 var
-  SelectedPath, CommonPath: String;
+  SelectedPath, ProgramDataPath: String;
 begin
   if IsPortableMode then
     Result := ExpandConstant('{app}\Data')
   else if (DataDirPage <> nil) and (DataDirPage.Values[0] <> '') then
   begin
     SelectedPath := RemoveBackslashUnlessRoot(ExpandConstant(DataDirPage.Values[0]));
-    CommonPath := RemoveBackslashUnlessRoot(ExpandConstant('{commonappdata}\Jordansky\LumaBrowser'));
-    if IsAdminInstallMode and (CompareText(SelectedPath, CommonPath) = 0) then
-      Result := '@PROGRAMDATA@\Jordansky\LumaBrowser\@USERNAME@'
+    if IsAdminInstallMode then
+    begin
+      ProgramDataPath := RemoveBackslashUnlessRoot(ExpandConstant('{commonappdata}'));
+      if CompareText(Copy(SelectedPath, 1, Length(ProgramDataPath)), ProgramDataPath) = 0 then
+        Result := '@PROGRAMDATA@' + Copy(SelectedPath, Length(ProgramDataPath) + 1, 1024) + '\@USERNAME@'
+      else
+        Result := SelectedPath + '\@USERNAME@';
+    end
     else
       Result := SelectedPath;
   end
+  else if IsAdminInstallMode then
+    Result := '@LOCALAPPDATA@\Jordansky\LumaBrowser'
   else
     Result := ExpandConstant('{localappdata}\Jordansky\LumaBrowser');
 end;
@@ -206,6 +213,8 @@ begin
     Result := ExpandConstant('{app}\Data')
   else if (DataDirPage <> nil) and (DataDirPage.Values[0] <> '') then
     Result := RemoveBackslashUnlessRoot(ExpandConstant(DataDirPage.Values[0]))
+  else if IsAdminInstallMode then
+    Result := ExpandConstant('{commonappdata}\Jordansky\LumaBrowser')
   else
     Result := ExpandConstant('{localappdata}\Jordansky\LumaBrowser');
 end;
@@ -272,30 +281,15 @@ end;
 
 procedure InitializeWizard;
 var
-  ProfileCaption, ProfileDescription, ProfileSubCaption: String;
+  ProfileCaption, ProfileDescription, ProfileSubCaption, CommonDataPath: String;
 begin
   ExistingInstall := FindExistingInstallation;
-
-  DataDirPage := CreateInputDirPage(
-    wpSelectDir,
-    ExpandConstant('{cm:DataPageTitle}'),
-    ExpandConstant('{cm:DataPageDescription}'),
-    ExpandConstant('{cm:DataPageSubCaption}'),
-    False,
-    SetupMessage(msgNewFolderName));
-  DataDirPage.Add('');
-  if PreviousDataDirectory <> '' then
-    DataDirPage.Values[0] := PreviousDataDirectory
-  else if IsAdminInstallMode then
-    DataDirPage.Values[0] := ExpandConstant('{commonappdata}\Jordansky\LumaBrowser')
-  else
-    DataDirPage.Values[0] := ExpandConstant('{localappdata}\Jordansky\LumaBrowser');
 
   ProfileCaption := ExpandConstant('{cm:ProfileModeTitle}');
   ProfileDescription := ExpandConstant('{cm:ProfileModeDescription}');
   ProfileSubCaption := ExpandConstant('{cm:ProfileModeSubCaption}');
   ProfileModePage := CreateInputOptionPage(
-    DataDirPage.ID,
+    wpSelectDir,
     ProfileCaption,
     ProfileDescription,
     ProfileSubCaption,
@@ -305,8 +299,33 @@ begin
   ProfileModePage.Add(ExpandConstant('{cm:ProfilePortable}'));
   ProfileModePage.SelectedValueIndex := 0;
 
-  ExistingInstallPage := CreateInputOptionPage(
+  DataDirPage := CreateInputDirPage(
     ProfileModePage.ID,
+    ExpandConstant('{cm:DataPageTitle}'),
+    ExpandConstant('{cm:DataPageDescription}'),
+    ExpandConstant('{cm:DataPageSubCaption}'),
+    False,
+    SetupMessage(msgNewFolderName));
+  DataDirPage.Add('');
+
+  CommonDataPath := RemoveBackslashUnlessRoot(
+    ExpandConstant('{commonappdata}\Jordansky\LumaBrowser'));
+
+  if PreviousDataDirectory <> '' then
+  begin
+    if IsAdminInstallMode and
+      (CompareText(ExtractFileName(PreviousDataDirectory), GetUserNameString) = 0) then
+      DataDirPage.Values[0] := ExtractFileDir(PreviousDataDirectory)
+    else
+      DataDirPage.Values[0] := PreviousDataDirectory;
+  end
+  else if IsAdminInstallMode then
+    DataDirPage.Values[0] := CommonDataPath
+  else
+    DataDirPage.Values[0] := ExpandConstant('{localappdata}\Jordansky\LumaBrowser');
+
+  ExistingInstallPage := CreateInputOptionPage(
+    DataDirPage.ID,
     ExpandConstant('{cm:ExistingTitle}'),
     ExpandConstant('{cm:ExistingDescription}'),
     '',
@@ -317,9 +336,11 @@ begin
   ExistingInstallPage.SelectedValueIndex := 0;
 end;
 
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (PageID = ExistingInstallPage.ID) and (not ExistingInstall);
+  Result := ((PageID = ExistingInstallPage.ID) and (not ExistingInstall))
+    or ((PageID = DataDirPage.ID) and IsPortableMode);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -329,7 +350,7 @@ var
 begin
   Result := True;
 
-  if CurPageID = DataDirPage.ID then
+  if (CurPageID = DataDirPage.ID) and (not IsPortableMode) then
   begin
     DirectoryName := Trim(DataDirPage.Values[0]);
     if DirectoryName = '' then
@@ -369,7 +390,7 @@ begin
     end;
   end;
 
-  if CurPageID = DataDirPage.ID then
+  if (CurPageID = DataDirPage.ID) and (not IsPortableMode) then
   begin
     if not GetSpaceOnDisk64(ExpandConstant(DataDirPage.Values[0]), FreeBytes, TotalBytes) then
     begin
@@ -432,6 +453,17 @@ begin
     and (CompareText(NormalizedPath, ExpandConstant('{autopf}')) <> 0);
 end;
 
+procedure ClearBrowserProfile(const Path: String);
+begin
+  if not IsSafeDataDeletionPath(Path) then
+    Exit;
+
+  DeleteFile(Path + '\browser-data.json');
+  DeleteFile(Path + '\browser-data.json.bak');
+  DelTree(Path + '\WebView', True, True, True);
+  DelTree(Path + '\Extensions', True, True, True);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   SearchRec: TFindRec;
@@ -443,13 +475,27 @@ begin
     if ExistingInstall and (ExistingInstallPage.SelectedValueIndex = 1) then
     begin
       DataPath := PreviousDataDirectory;
-      if IsSafeDataDeletionPath(DataPath) then
-        DelTree(DataPath, True, True, True);
+      ClearBrowserProfile(DataPath);
     end;
   end;
 
   if CurStep = ssPostInstall then
   begin
+    if ExistingInstall and (ExistingInstallPage.SelectedValueIndex = 0)
+      and (PreviousDataDirectory <> '') then
+    begin
+      if IsPortableMode then
+        SaveStringToFile(
+          ExpandConstant('{app}\portable-migrate-from.flag'),
+          UTF8Encode(PreviousDataDirectory),
+          False)
+      else if CompareText(PreviousDataDirectory, GetInstalledDataDirectory('')) <> 0 then
+        SaveStringToFile(
+          ExpandConstant('{app}\profile-migrate-from.flag'),
+          UTF8Encode(PreviousDataDirectory),
+          False);
+    end;
+
     if IsTaskSelected('importdata') then
       SaveStringToFile(ExpandConstant('{app}\import-data.flag'), 'import on first launch', False);
 

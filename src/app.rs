@@ -322,10 +322,18 @@ impl BrowserApp {
         }
     }
 
+    fn replace_active_with_new_tab(&mut self) {
+        if let Some(active_id) = self.active_tab_id {
+            self.tabs.retain(|tab| tab.id != active_id);
+        }
+        self.active_tab_id = None;
+        self.create_tab(NEW_TAB_URL.to_owned());
+    }
+
     fn navigate_active(&mut self, input: &str) {
         let target = resolve_address(input, &self.data.settings.search_provider);
         if target == NEW_TAB_URL {
-            self.create_tab(NEW_TAB_URL.to_owned());
+            self.replace_active_with_new_tab();
             return;
         }
         let navigation_error = if let Some(tab) = self.active_tab_mut() {
@@ -361,10 +369,7 @@ impl BrowserApp {
         };
 
         if self.tabs.len() == 1 {
-            self.navigate_active(NEW_TAB_URL);
-            if let Some(tab) = self.active_tab_mut() {
-                tab.title = "Новая вкладка".to_owned();
-            }
+            self.replace_active_with_new_tab();
             self.update_chrome();
             return;
         }
@@ -534,7 +539,7 @@ impl BrowserApp {
             "home" => {
                 let homepage = self.data.homepage.clone();
                 if homepage == NEW_TAB_URL {
-                    self.create_tab(NEW_TAB_URL.to_owned());
+                    self.replace_active_with_new_tab();
                 } else {
                     self.navigate_active(&homepage);
                 }
@@ -794,7 +799,11 @@ impl BrowserApp {
         match std::env::current_exe() {
             Ok(executable) => {
                 let args: Vec<_> = std::env::args_os().skip(1).collect();
-                match std::process::Command::new(executable).args(args).spawn() {
+                match std::process::Command::new(executable)
+                    .args(args)
+                    .arg("--restart-delay")
+                    .spawn()
+                {
                     Ok(_) => event_loop.exit(),
                     Err(error) => {
                         self.toast = format!("Не удалось перезапустить браузер: {error}");

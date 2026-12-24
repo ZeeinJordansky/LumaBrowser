@@ -260,11 +260,12 @@ impl AppPaths {
     }
 
     pub fn migrate_legacy_profile(&self) -> std::io::Result<bool> {
-        let mut migrated = false;
-
-        if self.portable {
-            migrated |= self.migrate_previous_standard_profile()?;
-        }
+        let migration_flag_name = if self.portable {
+            "portable-migrate-from.flag"
+        } else {
+            "profile-migrate-from.flag"
+        };
+        let mut migrated = self.migrate_previous_profile(migration_flag_name)?;
 
         let Some(project_dirs) = directories::ProjectDirs::from("com", "Jordansky", "LumaBrowser") else {
             return Ok(migrated);
@@ -285,12 +286,11 @@ impl AppPaths {
         }
 
         migrated |= copy_directory_if_empty(&legacy_webview, &self.webview_dir, true)?;
-
         Ok(migrated)
     }
 
-    fn migrate_previous_standard_profile(&self) -> std::io::Result<bool> {
-        let migration_flag = self.install_dir.join("portable-migrate-from.flag");
+    fn migrate_previous_profile(&self, flag_name: &str) -> std::io::Result<bool> {
+        let migration_flag = self.install_dir.join(flag_name);
         if !migration_flag.is_file() {
             return Ok(false);
         }
@@ -316,31 +316,19 @@ impl AppPaths {
             migrated = true;
         }
 
-        migrated |= copy_directory_if_empty(
-            &source_path.join("WebView"),
-            &self.webview_dir,
-            false,
-        )?;
-        migrated |= copy_directory_if_empty(
-            &source_path.join("Extensions"),
-            &self.extensions_dir,
-            false,
-        )?;
-        migrated |= copy_directory_if_empty(
-            &source_path.join("Downloads"),
-            &self.downloads_dir,
-            false,
-        )?;
+        migrated |= copy_directory_if_empty(&source_path.join("WebView"), &self.webview_dir, false)?;
+        migrated |= copy_directory_if_empty(&source_path.join("Extensions"), &self.extensions_dir, false)?;
 
-        if migrated {
-            if let Err(error) = fs::remove_file(&migration_flag) {
-                log::warn!("Migrated portable profile but could not remove migration flag: {error}");
-            }
-            log::info!("Migrated the previous standard profile into portable Data");
+        if let Err(error) = fs::remove_file(&migration_flag) {
+            log::warn!("Could not remove the profile migration flag: {error}");
         }
 
+        if migrated {
+            log::info!("Migrated the previous browser profile into the selected data directory");
+        }
         Ok(migrated)
     }
+
 }
 
 fn copy_directory_if_empty(
