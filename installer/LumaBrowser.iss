@@ -102,6 +102,7 @@ english.PostInstallStandard=Your profile is stored separately from application f
 Name: "startmenu"; Description: "Добавить папку LumaBrowser в меню «Пуск» / Add LumaBrowser to Start Menu"; GroupDescription: "Ярлыки / Shortcuts:"; Flags: checkedonce; Check: not IsPortableMode
 Name: "desktopicon"; Description: "Создать значок на рабочем столе / Create a desktop icon"; GroupDescription: "Ярлыки / Shortcuts:"; Flags: unchecked; Check: not IsPortableMode
 Name: "startup"; Description: "Запускать LumaBrowser при входе в Windows / Start LumaBrowser when Windows starts"; GroupDescription: "Дополнительно / Additional options:"; Flags: unchecked; Check: not IsPortableMode
+Name: "importdata"; Description: "Импортировать закладки и историю при первом запуске / Import bookmarks and history on first launch"; GroupDescription: "Дополнительно / Additional options:"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\LumaBrowser.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -125,7 +126,7 @@ Root: HKLM; Subkey: "Software\Jordansky\LumaBrowser"; ValueType: string; ValueNa
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LumaBrowser"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Flags: runhidden waituntilterminated; Check: not IsWebView2Installed
-Filename: "{app}\{#MyAppExeName}"; Description: "Запустить LumaBrowser / Launch LumaBrowser"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked; Check: not IsPortableMode
+Filename: "{app}\{#MyAppExeName}"; Parameters: "{code:GetLaunchParameters}"; Description: "Запустить LumaBrowser / Launch LumaBrowser"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked
 
 [Code]
 var
@@ -150,6 +151,18 @@ end;
 function IsPortableMode: Boolean;
 begin
   Result := (ProfileModePage <> nil) and (ProfileModePage.SelectedValueIndex = 1);
+end;
+
+function GetLaunchParameters(Param: String): String;
+begin
+  Result := '';
+  if IsTaskSelected('importdata') then
+    Result := '--import-data';
+  if IsPortableMode then
+  begin
+    if Result <> '' then Result := Result + ' ';
+    Result := Result + '--portable';
+  end;
 end;
 
 function GetInstalledDataDirectory(Param: String): String;
