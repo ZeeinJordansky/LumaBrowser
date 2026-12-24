@@ -280,9 +280,16 @@ fn installed_data_directory() -> Option<PathBuf> {
         return None;
     }
 
-    let expanded = std::env::var("LOCALAPPDATA")
-        .map(|local| value.replace("@LOCALAPPDATA@", &local))
-        .unwrap_or(value);
+    let mut expanded = value;
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        expanded = expanded.replace("@LOCALAPPDATA@", &local);
+    }
+    if let Ok(program_data) = std::env::var("PROGRAMDATA") {
+        expanded = expanded.replace("@PROGRAMDATA@", &program_data);
+    }
+    if let Ok(username) = std::env::var("USERNAME") {
+        expanded = expanded.replace("@USERNAME@", &username);
+    }
 
     Some(PathBuf::from(expanded))
 }
