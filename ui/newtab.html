@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Новая вкладка — LumaBrowser</title>
+  <style>
+    :root {
+      --bg: #0e1624;
+      --surface: rgba(26, 40, 61, .82);
+      --surface-strong: #1c2b42;
+      --line: rgba(180, 203, 230, .13);
+      --text: #edf5ff;
+      --muted: #8da0ba;
+      --accent: #70dce0;
+      --accent-soft: rgba(112, 220, 224, .13);
+      --shadow: 0 24px 80px rgba(0,0,0,.24);
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; min-height: 100%; margin: 0; }
+    body {
+      overflow: auto;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 50% 9%, rgba(52, 124, 151, .19), transparent 39%),
+        radial-gradient(ellipse at 6% 82%, rgba(44, 80, 128, .15), transparent 38%),
+        linear-gradient(145deg, #0e1726, #101c2c 54%, #0c1522);
+      font-family: "Segoe UI", "Inter", sans-serif;
+    }
+    body.light {
+      --bg: #f3f7fc;
+      --surface: rgba(255,255,255,.82);
+      --surface-strong: #fff;
+      --line: rgba(53, 79, 111, .14);
+      --text: #17283e;
+      --muted: #6a7c92;
+      --accent-soft: rgba(35, 155, 164, .10);
+      --shadow: 0 24px 80px rgba(29,55,89,.12);
+      background:
+        radial-gradient(ellipse at 50% 9%, rgba(76, 182, 198, .18), transparent 40%),
+        linear-gradient(145deg, #f8fbff, #edf4fa 60%, #f5f8fc);
+    }
+    button, input { font: inherit; }
+    button { border: 0; cursor: pointer; color: inherit; }
+    .page {
+      width: min(940px, calc(100% - 48px));
+      min-height: 100vh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: clamp(42px, 10vh, 105px) 0 35px;
+    }
+    .wordmark {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 34px;
+      font-weight: 720;
+      letter-spacing: -.9px;
+    }
+    .mark {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 15px;
+      color: #0e1b2b;
+      background: linear-gradient(145deg, #8af0e4, #42baca);
+      box-shadow: 0 9px 26px rgba(60,194,204,.18);
+      font-size: 27px;
+      font-weight: 850;
+    }
+    .wordmark span { color: var(--accent); }
+    .tagline {
+      margin: 0 0 48px;
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: .12px;
+    }
+    .search {
+      display: flex;
+      align-items: center;
+      width: min(650px, 100%);
+      height: 58px;
+      gap: 12px;
+      padding: 0 18px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      transition: border-color .16s, box-shadow .16s, transform .16s;
+    }
+    .search:focus-within {
+      border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+      box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow);
+      transform: translateY(-1px);
+    }
+    .search-icon { color: var(--muted); font-size: 19px; }
+    #query {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      color: var(--text);
+      background: transparent;
+      font-size: 15px;
+      user-select: text;
+    }
+    #query::placeholder { color: var(--muted); }
+    .search-engine {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 6px 9px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 10px;
+      letter-spacing: .25px;
+      text-transform: uppercase;
+    }
+    .section-head {
+      width: min(650px, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 52px 0 16px;
+    }
+    .section-title {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: .7px;
+      text-transform: uppercase;
+    }
+    .add-site {
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11px;
+      transition: .15s;
+    }
+    .add-site:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .shortcuts {
+      width: min(650px, 100%);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 13px;
+    }
+    .shortcut {
+      position: relative;
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+      box-shadow: 0 10px 24px rgba(0,0,0,.07);
+      transition: transform .16s, border-color .16s, background .16s;
+      text-align: center;
+      overflow: hidden;
+    }
+    .shortcut:hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+      background: var(--surface-strong);
+    }
+    .shortcut-icon {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-size: 15px;
+      font-weight: 750;
+    }
+    .shortcut-name {
+      max-width: 90%;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 11px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .remove {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 21px;
+      height: 21px;
+      border-radius: 7px;
+      opacity: 0;
+      color: var(--muted);
+      background: rgba(6,14,24,.25);
+      transition: opacity .12s, color .12s;
+    }
+    .shortcut:hover .remove, .remove:focus { opacity: 1; }
+    .remove:hover { color: #ff8e93; }
+    .footer {
+      margin-top: auto;
+      padding-top: 55px;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .25px;
+    }
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      place-items: center;
+      padding: 18px;
+      background: rgba(4, 10, 19, .58);
+      backdrop-filter: blur(6px);
+    }
+    .modal.show { display: grid; }
+    .dialog {
+      width: min(390px, 100%);
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface-strong);
+      box-shadow: var(--shadow);
+    }
+    .dialog h2 { margin: 0 0 17px; font-size: 16px; }
+    .field { display: grid; gap: 7px; margin: 12px 0; }
+    .field label { color: var(--muted); font-size: 11px; }
+    .field input {
+      height: 40px;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      outline: 0;
+      color: var(--text);
+      background: var(--bg);
+      user-select: text;
+    }
+    .field input:focus { border-color: var(--accent); }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .dialog-actions button { height: 35px; padding: 0 13px; border-radius: 9px; font-size: 11px; }
+    .cancel { background: var(--accent-soft); color: var(--text); }
+    .save { background: var(--accent); color: #102033; font-weight: 700; }
+    @media (max-width: 560px) {
+      .page { width: min(100% - 28px, 440px); padding-top: 50px; }
+      .tagline { margin-bottom: 35px; }
+      .shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .shortcut { min-height: 100px; }
+      .search-engine { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="wordmark"><span class="mark">L</span><span>Luma<span>.</span></span></div>
+    <p class="tagline">Ваше пространство для интернета</p>
+
+    <form class="search" id="search-form">
+      <span class="search-icon">⌕</span>
+      <input id="query" type="text" placeholder="Поиск или адрес сайта…" autocomplete="off" spellcheck="false" aria-label="Поиск или адрес сайта">
+      <span class="search-engine" id="engine-label">DuckDuckGo</span>
+    </form>
+
+    <div class="section-head">
+      <span class="section-title">Быстрый доступ</span>
+      <button class="add-site" id="add-site">＋ Добавить сайт</button>
+    </div>
+    <section class="shortcuts" id="shortcuts" aria-label="Быстрые ссылки"></section>
+
+    <footer class="footer">LUMABROWSER · НОВАЯ ВКЛАДКА</footer>
+  </main>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <form class="dialog" id="shortcut-form">
+      <h2 id="modal-title">Добавить быстрый доступ</h2>
+      <div class="field"><label for="site-title">Название</label><input id="site-title" maxlength="32" placeholder="Например, GitHub" required></div>
+      <div class="field"><label for="site-url">Адрес сайта</label><input id="site-url" type="text" placeholder="https://example.com" autocomplete="off" required></div>
+      <div class="dialog-actions">
+        <button class="cancel" type="button" id="cancel">Отмена</button>
+        <button class="save" type="submit">Добавить</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const DEFAULT_SHORTCUTS = [
+      { title: "YouTube", url: "https://www.youtube.com/" },
+      { title: "GitHub", url: "https://github.com/" },
+      { title: "Wikipedia", url: "https://www.wikipedia.org/" },
+      { title: "Google", url: "https://www.google.com/" }
+    ];
+    let searchProvider = "duckduckgo";
+    let shortcuts = [];
+
+    function send(type, data) {
+      if (window.ipc && typeof window.ipc.postMessage === "function") {
+        window.ipc.postMessage(JSON.stringify(Object.assign({ type }, data || {})));
+      }
+    }
+
+    function getShortcuts() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("luma.shortcuts") || "null");
+        return Array.isArray(saved) ? saved.filter(item => item && item.title && item.url) : DEFAULT_SHORTCUTS.slice();
+      } catch (_) {
+        return DEFAULT_SHORTCUTS.slice();
+      }
+    }
+
+    function saveShortcuts() {
+      try { localStorage.setItem("luma.shortcuts", JSON.stringify(shortcuts)); } catch (_) {}
+    }
+
+    function iconFor(title, url) {
+      const first = (title || new URL(url).hostname).trim().charAt(0);
+      return (first || "↗").toUpperCase();
+    }
+
+    function renderShortcuts() {
+      const root = $("shortcuts");
+      root.replaceChildren();
+      shortcuts.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "shortcut";
+
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "shortcut";
+        open.style.width = "100%";
+        open.style.height = "100%";
+        open.style.border = "0";
+        open.style.background = "transparent";
+        open.style.boxShadow = "none";
+        open.addEventListener("click", () => { window.location.href = item.url; });
+
+        const icon = document.createElement("span");
+        icon.className = "shortcut-icon";
+        icon.textContent = iconFor(item.title, item.url);
+
+        const name = document.createElement("span");
+        name.className = "shortcut-name";
+        name.textContent = item.title;
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove";
+        remove.title = "Удалить быстрый доступ";
+        remove.textContent = "×";
+        remove.addEventListener("click", (event) => {
+          event.stopPropagation();
+          shortcuts = shortcuts.filter(entry => entry.url !== item.url);
+          saveShortcuts();
+          renderShortcuts();
+          send("removeShortcut", { url: item.url });
+        });
+
+        open.append(icon, name);
+        card.append(open, remove);
+        root.append(card);
+      });
+    }
+
+    function normalizeUrl(value) {
+      const input = value.trim();
+      if (/^https?:\/\//i.test(input)) return input;
+      if (!input.includes(" ") && (input.includes(".") || input.startsWith("localhost"))) return "https://" + input;
+      return "";
+    }
+
+    function searchUrl(query) {
+      const encoded = encodeURIComponent(query);
+      if (searchProvider === "google") return "https://www.google.com/search?q=" + encoded;
+      if (searchProvider === "bing") return "https://www.bing.com/search?q=" + encoded;
+      return "https://duckduckgo.com/?q=" + encoded;
+    }
+
+    $("search-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const value = $("query").value.trim();
+      if (!value) return;
+      const direct = normalizeUrl(value);
+      window.location.href = direct || searchUrl(value);
+    });
+
+    $("add-site").addEventListener("click", () => {
+      $("modal").classList.add("show");
+      $("site-title").focus();
+    });
+    $("cancel").addEventListener("click", () => $("modal").classList.remove("show"));
+    $("modal").addEventListener("click", (event) => {
+      if (event.target === $("modal")) $("modal").classList.remove("show");
+    });
+    $("shortcut-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const title = $("site-title").value.trim();
+      const url = normalizeUrl($("site-url").value);
+      if (!title || !url) {
+        $("site-url").setCustomValidity("Введите адрес сайта, например example.com");
+        $("site-url").reportValidity();
+        $("site-url").setCustomValidity("");
+        return;
+      }
+      if (!shortcuts.some(item => item.url === url)) {
+        shortcuts.push({ title, url });
+        shortcuts = shortcuts.slice(0, 16);
+        saveShortcuts();
+        renderShortcuts();
+        send("addShortcut", { title, url });
+      }
+      $("shortcut-form").reset();
+      $("modal").classList.remove("show");
+    });
+
+    window.setLumaShortcuts = function(items) {
+      if (!Array.isArray(items)) return;
+      shortcuts = items.slice(0, 16);
+      renderShortcuts();
+    };
+
+    window.setLumaSettings = function(settings) {
+      if (!settings) return;
+      if (["duckduckgo", "google", "bing"].includes(settings.search_provider)) {
+        searchProvider = settings.search_provider;
+      }
+      $("engine-label").textContent = searchProvider === "google" ? "Google" : searchProvider === "bing" ? "Bing" : "DuckDuckGo";
+      if (settings.theme === "light") document.body.classList.add("light");
+      else if (settings.theme === "dark") document.body.classList.remove("light");
+      if (settings.accent) document.documentElement.style.setProperty("--accent", settings.accent);
+    };
+
+    shortcuts = getShortcuts();
+    renderShortcuts();
+    $("query").focus();
+  </script>
+</body>
+</html>
