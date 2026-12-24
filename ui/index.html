@@ -736,7 +736,10 @@
 
     function applyTheme(settings) {
       if (!settings) return;
-      document.body.classList.toggle("light", settings.theme === "light");
+      const systemLight = window.matchMedia
+        && window.matchMedia("(prefers-color-scheme: light)").matches;
+      const useLight = settings.theme === "light" || (settings.theme === "system" && systemLight);
+      document.body.classList.toggle("light", useLight);
       document.documentElement.style.setProperty("--accent", settings.accent || "#69d5d9");
     }
 
