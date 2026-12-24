@@ -3,6 +3,7 @@
 mod app;
 mod importer;
 mod instance;
+mod memory;
 mod model;
 mod startup;
 mod updater;
