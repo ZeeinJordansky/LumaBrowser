@@ -1,7 +1,7 @@
 use std::{
     collections::HashSet,
     sync::{
-        atomic::{AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
         Arc,
     },
     thread,
@@ -12,6 +12,7 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(4);
 const MIN_TRIM_INTERVAL: Duration = Duration::from_secs(20);
 
 pub fn start_monitor(
+    enabled: Arc<AtomicBool>,
     memory_limit_mb: Arc<AtomicU32>,
     on_trim: impl Fn(u64, u64, usize) + Send + Sync + 'static,
 ) {
@@ -21,6 +22,9 @@ pub fn start_monitor(
 
         loop {
             thread::sleep(CHECK_INTERVAL);
+            if !enabled.load(Ordering::Relaxed) {
+                continue;
+            }
             let limit = memory_limit_mb.load(Ordering::Relaxed).clamp(256, 32768) as u64;
             let before = process_tree_working_set_mb();
 
@@ -84,7 +88,7 @@ fn process_tree_ids() -> Vec<u32> {
     }
 
     let mut processes = Vec::<(u32, u32)>::new();
-    let mut entry = PROCESSENTRY32W::default();
+    let mut entry: PROCESSENTRY32W = unsafe { std::mem::zeroed() };
     entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
 
     unsafe {
@@ -132,7 +136,7 @@ fn process_working_set_mb(process_id: u32) -> u64 {
         return 0;
     }
 
-    let mut counters = PROCESS_MEMORY_COUNTERS_EX::default();
+    let mut counters: PROCESS_MEMORY_COUNTERS_EX = unsafe { std::mem::zeroed() };
     counters.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
 
     let success = unsafe {
