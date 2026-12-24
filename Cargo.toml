@@ -1,6 +1,6 @@
 [package]
 name = "luma-browser"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "A lightweight Windows web browser powered by WebView2"
 license = "MIT"
@@ -21,6 +21,7 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 semver = "1.0"
 ureq = { version = "3", features = ["json"] }
 winreg = "0.55"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }
 url = "2.5"
 winit = "0.30.13"
 wry = "0.58.2"
