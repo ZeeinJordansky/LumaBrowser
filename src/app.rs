@@ -996,8 +996,14 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
         self.layout();
         self.create_tab(self.data.homepage.clone());
 
-        if std::env::args().any(|arg| arg == "--import-data") && !self.data.imported {
+        let import_flag = self.paths.install_dir.join("import-data.flag");
+        let import_requested = std::env::args().any(|arg| arg == "--import-data")
+            || import_flag.is_file();
+        if import_requested && !self.data.imported {
             self.import_browser_data();
+        }
+        if self.data.imported && import_flag.exists() {
+            let _ = fs::remove_file(&import_flag);
         }
         if self.data.settings.auto_update_checks {
             self.request_update_check();
