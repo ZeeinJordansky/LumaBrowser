@@ -260,13 +260,18 @@ impl AppPaths {
     }
 
     pub fn migrate_legacy_profile(&self) -> std::io::Result<bool> {
+        let mut migrated = false;
+
+        if self.portable {
+            migrated |= self.migrate_previous_standard_profile()?;
+        }
+
         let Some(project_dirs) = directories::ProjectDirs::from("com", "Jordansky", "LumaBrowser") else {
-            return Ok(false);
+            return Ok(migrated);
         };
 
         let legacy_config = project_dirs.config_dir().join("browser-data.json");
         let legacy_webview = project_dirs.data_local_dir().join("webview-profile");
-        let mut migrated = false;
 
         if !self.config_file.exists() && legacy_config.is_file() {
             if let Some(parent) = self.config_file.parent() {
@@ -279,27 +284,89 @@ impl AppPaths {
             migrated = true;
         }
 
-        let webview_is_empty = fs::read_dir(&self.webview_dir)
-            .map(|mut entries| entries.next().is_none())
-            .unwrap_or(false);
+        migrated |= copy_directory_if_empty(&legacy_webview, &self.webview_dir, true)?;
 
-        if webview_is_empty && legacy_webview.is_dir() {
-            fs::remove_dir(&self.webview_dir)?;
-            match fs::rename(&legacy_webview, &self.webview_dir) {
-                Ok(()) => migrated = true,
-                Err(_) => {
-                    fs::create_dir_all(&self.webview_dir)?;
-                    copy_directory_contents(&legacy_webview, &self.webview_dir)?;
-                    if let Err(error) = fs::remove_dir_all(&legacy_webview) {
-                        log::warn!("Copied legacy WebView2 data but could not remove the old folder: {error}");
-                    }
-                    migrated = true;
-                }
+        Ok(migrated)
+    }
+
+    fn migrate_previous_standard_profile(&self) -> std::io::Result<bool> {
+        let migration_flag = self.install_dir.join("portable-migrate-from.flag");
+        if !migration_flag.is_file() {
+            return Ok(false);
+        }
+
+        let raw_path = fs::read_to_string(&migration_flag)?;
+        let source_path = PathBuf::from(raw_path.trim_start_matches('\u{feff}').trim());
+        if !source_path.is_dir() {
+            let _ = fs::remove_file(&migration_flag);
+            return Ok(false);
+        }
+
+        let source_canonical = fs::canonicalize(&source_path)?;
+        let destination_canonical = fs::canonicalize(&self.data_dir)?;
+        if source_canonical == destination_canonical {
+            let _ = fs::remove_file(&migration_flag);
+            return Ok(false);
+        }
+
+        let mut migrated = false;
+        let old_settings = source_path.join("browser-data.json");
+        if !self.config_file.exists() && old_settings.is_file() {
+            fs::copy(&old_settings, &self.config_file)?;
+            migrated = true;
+        }
+
+        migrated |= copy_directory_if_empty(
+            &source_path.join("WebView"),
+            &self.webview_dir,
+            false,
+        )?;
+        migrated |= copy_directory_if_empty(
+            &source_path.join("Extensions"),
+            &self.extensions_dir,
+            false,
+        )?;
+        migrated |= copy_directory_if_empty(
+            &source_path.join("Downloads"),
+            &self.downloads_dir,
+            false,
+        )?;
+
+        if migrated {
+            if let Err(error) = fs::remove_file(&migration_flag) {
+                log::warn!("Migrated portable profile but could not remove migration flag: {error}");
             }
+            log::info!("Migrated the previous standard profile into portable Data");
         }
 
         Ok(migrated)
     }
+}
+
+fn copy_directory_if_empty(
+    source: &Path,
+    destination: &Path,
+    remove_source_after_copy: bool,
+) -> std::io::Result<bool> {
+    if !source.is_dir() {
+        return Ok(false);
+    }
+
+    let destination_is_empty = fs::read_dir(destination)
+        .map(|mut entries| entries.next().is_none())
+        .unwrap_or(false);
+    if !destination_is_empty {
+        return Ok(false);
+    }
+
+    copy_directory_contents(source, destination)?;
+    if remove_source_after_copy {
+        if let Err(error) = fs::remove_dir_all(source) {
+            log::warn!("Copied profile data but could not remove its legacy source: {error}");
+        }
+    }
+
+    Ok(true)
 }
 
 fn copy_directory_contents(source: &Path, destination: &Path) -> std::io::Result<()> {
