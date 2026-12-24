@@ -1,4 +1,4 @@
-LumaBrowser Privacy Policy
+﻿LumaBrowser Privacy Policy
 Version 0.2.0
 
 1. Local data
