@@ -383,44 +383,28 @@ impl BrowserApp {
             return;
         }
 
-        let tabs: Vec<Value> = self
-            .tabs
-            .iter()
-            .map(|tab| {
-                json!({
-                    "id": tab.id,
-                    "title": tab.title,
-                    "url": tab.url,
-                    "loading": tab.loading,
-                    "active": self.active_tab_id == Some(tab.id)
-                })
-            })
-            .collect();
+        let tabs: Vec<Value> = self.tabs.iter().map(|tab| json!({
+            "id": tab.id,
+            "title": tab.title,
+            "url": tab.url,
+            "loading": tab.loading,
+            "active": self.active_tab_id == Some(tab.id)
+        })).collect();
 
         let (current_url, current_title, loading, can_go_back, can_go_forward) =
             if let Some(tab) = self.active_tab() {
                 (
-                    tab.webview.url().unwrap_or_else(|_| tab.url.clone()),
+                    tab.url.clone(),
                     tab.title.clone(),
                     tab.loading,
                     tab.webview.can_go_back().unwrap_or(false),
                     tab.webview.can_go_forward().unwrap_or(false),
                 )
             } else {
-                (
-                    String::new(),
-                    APP_NAME.to_owned(),
-                    false,
-                    false,
-                    false,
-                )
+                (NEW_TAB_URL.to_owned(), APP_NAME.to_owned(), false, false, false)
             };
 
-        let is_bookmarked = self
-            .data
-            .bookmarks
-            .iter()
-            .any(|bookmark| bookmark.url == current_url);
+        let is_bookmarked = self.data.bookmarks.iter().any(|bookmark| bookmark.url == current_url);
         let state = json!({
             "tabs": tabs,
             "activeTabId": self.active_tab_id,
@@ -434,6 +418,16 @@ impl BrowserApp {
             "bookmarks": self.data.bookmarks,
             "history": self.data.history.iter().take(80).cloned().collect::<Vec<_>>(),
             "homepage": self.data.homepage,
+            "settings": self.data.settings,
+            "portable": self.paths.portable,
+            "dataDirectory": self.paths.data_dir.to_string_lossy(),
+            "extensionsDirectory": self.paths.extensions_dir.to_string_lossy(),
+            "updateAvailable": self.update_available.as_ref().map(|update| json!({
+                "version": update.version,
+                "url": update.url,
+                "notes": update.notes
+            })),
+            "updateError": self.update_error,
             "toast": self.toast
         });
 
@@ -446,6 +440,15 @@ impl BrowserApp {
                     }
                 }
                 Err(err) => error!("Could not serialize browser UI state: {err}"),
+            }
+        }
+
+        if let Some(tab) = self.active_tab() {
+            if tab.url == NEW_TAB_URL {
+                if let Ok(shortcuts) = serde_json::to_string(&self.data.shortcuts) {
+                    let script = format!("window.setLumaShortcuts?.({shortcuts});");
+                    let _ = tab.webview.evaluate_script(&script);
+                }
             }
         }
 
