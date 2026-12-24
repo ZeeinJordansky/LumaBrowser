@@ -333,7 +333,7 @@ begin
 
   if CurPageID = DataDirPage.ID then
   begin
-    if not GetSpaceOnDisk64(ExtractFileDrive(ExpandConstant(DataDirPage.Values[0])), FreeBytes, TotalBytes) then
+    if not GetSpaceOnDisk64(ExpandConstant(DataDirPage.Values[0]), FreeBytes, TotalBytes) then
     begin
       MsgBox(ExpandConstant('{cm:DiskCheckFailed}'), mbError, MB_OK);
       Result := False;
@@ -390,7 +390,8 @@ begin
     if ExistingInstall and (ExistingInstallPage.SelectedValueIndex = 1) then
     begin
       DataPath := PreviousDataDirectory;
-      if (DataPath <> '') and (Pos('lumabrowser', Lowercase(DataPath)) > 0) then
+      if (DataPath <> '') and (Length(DataPath) > 3)
+        and (CompareText(ExcludeTrailingBackslash(DataPath), ExpandConstant('{windir}')) <> 0) then
         DelTree(DataPath, True, True, True);
     end;
   end;
