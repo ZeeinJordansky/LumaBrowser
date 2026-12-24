@@ -374,14 +374,15 @@ impl BrowserApp {
 
     fn navigate_active(&mut self, input: &str) {
         let target = resolve_address(input);
-        let Some(tab) = self.active_tab_mut() else {
+        let navigation_error = if let Some(tab) = self.active_tab_mut() {
+            tab.url = target.clone();
+            tab.loading = true;
+            tab.webview.load_url(&target).err().map(|err| err.to_string())
+        } else {
             return;
         };
 
-        tab.url = target.clone();
-        tab.loading = true;
-
-        if let Err(err) = tab.webview.load_url(&target) {
+        if let Some(err) = navigation_error {
             error!("Navigation failed: {err}");
             self.toast = format!("Не удалось открыть страницу: {err}");
         }
@@ -947,8 +948,10 @@ fn resolve_address(input: &str) -> String {
         }
     }
 
-    let encoded: String = url::form_urlencoded::byte_serialize(value.as_bytes()).collect();
-    format!("https://duckduckgo.com/?q={encoded}")
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("q", value)
+        .finish();
+    format!("https://duckduckgo.com/?{query}")
 }
 
 fn create_window_icon() -> Option<Icon> {
