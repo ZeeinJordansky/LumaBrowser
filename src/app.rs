@@ -322,6 +322,10 @@ impl BrowserApp {
 
     fn navigate_active(&mut self, input: &str) {
         let target = resolve_address(input, &self.data.settings.search_provider);
+        if target == NEW_TAB_URL {
+            self.create_tab(NEW_TAB_URL.to_owned());
+            return;
+        }
         let navigation_error = if let Some(tab) = self.active_tab_mut() {
             tab.url = target.clone();
             tab.loading = true;
@@ -818,7 +822,7 @@ impl BrowserApp {
                     return;
                 }
                 KeyCode::KeyT => {
-                    self.create_tab(self.data.homepage.clone());
+                    self.create_tab(NEW_TAB_URL.to_owned());
                     return;
                 }
                 KeyCode::KeyW => {
