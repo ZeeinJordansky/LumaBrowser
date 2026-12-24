@@ -7,7 +7,7 @@ use std::{
     fs,
     path::PathBuf,
     sync::{
-        atomic::{AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
         Arc,
     },
 };
@@ -65,6 +65,7 @@ struct BrowserApp {
     update_available: Option<crate::updater::UpdateInfo>,
     update_error: Option<String>,
     memory_limit_mb: Arc<AtomicU32>,
+    weak_pc_enabled: Arc<AtomicBool>,
     chrome_ready: bool,
     modifiers: ModifiersState,
     window_focused: bool,
@@ -87,6 +88,7 @@ impl BrowserApp {
             update_available: None,
             update_error: None,
             memory_limit_mb: Arc::new(AtomicU32::new(1536)),
+            weak_pc_enabled: Arc::new(AtomicBool::new(false)),
             chrome_ready: false,
             modifiers: ModifiersState::empty(),
             window_focused: true,
@@ -101,6 +103,10 @@ impl BrowserApp {
         self.data = BrowserData::load(&self.paths.config_file);
         self.memory_limit_mb.store(
             self.data.settings.memory_limit_mb.clamp(256, 32768),
+            Ordering::Relaxed,
+        );
+        self.weak_pc_enabled.store(
+            self.data.settings.low_memory_mode,
             Ordering::Relaxed,
         );
     }
@@ -649,6 +655,7 @@ impl BrowserApp {
             "lowMemoryMode" => {
                 if let Some(enabled) = value.as_bool() {
                     self.data.settings.low_memory_mode = enabled;
+                    self.weak_pc_enabled.store(enabled, Ordering::Relaxed);
                 }
             }
             "memoryLimitMb" => {
@@ -985,8 +992,9 @@ impl ApplicationHandler<UserEvent> for BrowserApp {
         }
 
         let memory_limit = self.memory_limit_mb.clone();
+        let weak_pc_enabled = self.weak_pc_enabled.clone();
         let memory_proxy = self.proxy.clone();
-        crate::memory::start_monitor(memory_limit, move |before_mb, after_mb, processes| {
+        crate::memory::start_monitor(weak_pc_enabled, memory_limit, move |before_mb, after_mb, processes| {
             let _ = memory_proxy.send_event(UserEvent::MemoryTrimmed {
                 before_mb,
                 after_mb,
